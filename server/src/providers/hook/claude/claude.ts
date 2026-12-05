@@ -217,6 +217,9 @@ function normalizeHookEvent(
           // Claude names the sub-agent that stopped by its own transcript.
           agentTranscriptPath:
             typeof raw.agent_transcript_path === 'string' ? raw.agent_transcript_path : undefined,
+          agentType: typeof raw.agent_type === 'string' ? raw.agent_type : undefined,
+          lastAssistantMessage:
+            typeof raw.last_assistant_message === 'string' ? raw.last_assistant_message : undefined,
         },
       };
 

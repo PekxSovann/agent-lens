@@ -172,6 +172,29 @@ describe('claudeProvider', () => {
       });
     });
 
+    it("carries the stopped sub-agent's type and last message on subagentEnd", () => {
+      const result = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'SubagentStop',
+        session_id: 'sess-1',
+        agent_type: 'code-reviewer',
+        last_assistant_message: 'VERDICT: FAIL\nmissing test',
+      });
+      expect(result?.event).toMatchObject({
+        kind: 'subagentEnd',
+        agentType: 'code-reviewer',
+        lastAssistantMessage: 'VERDICT: FAIL\nmissing test',
+      });
+    });
+
+    it('drops a non-string last message', () => {
+      const result = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'SubagentStop',
+        session_id: 'sess-1',
+        last_assistant_message: { text: 'x' },
+      });
+      expect(result?.event).toMatchObject({ kind: 'subagentEnd', lastAssistantMessage: undefined });
+    });
+
     it('normalizes PermissionRequest to permissionRequest', () => {
       const result = claudeProvider.normalizeHookEvent({
         hook_event_name: 'PermissionRequest',

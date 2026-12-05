@@ -8,6 +8,7 @@ import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import type { LoadedAssets, LoadedCharacterSprites, LoadedPetSprites } from './assetLoader.js';
 import { cardOrderMessage, saveCardOrder } from './cardOrder.js';
+import type { Challenges } from './challenges.js';
 import {
   characterProfilesLoadedMessage,
   handleCharacterProfilesClientMessage,
@@ -109,6 +110,8 @@ export interface ClientMessageContext {
   officeTeams?: OfficeTeams;
   /** Recently ended agents (standalone). Absent = no Ended section. */
   endedAgents?: EndedAgents;
+  /** Review verdicts and rounds (standalone). Absent = no stamps or round chips. */
+  challenges?: Challenges;
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
@@ -852,6 +855,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // client shows bare characters until each agent takes another turn.
   resendAgentActivity(send, store);
   if (ctx.endedAgents) send(redactDeep(ctx.endedAgents.message()));
+  for (const m of ctx.challenges?.messages() ?? []) send(redactDeep({ ...m }));
 
   // 9. Re-announce live terminals AFTER existingAgents, so a browser that
   // reloaded (or a second tab) rebuilds its drawer tabs. The PTY outlives the

@@ -892,3 +892,16 @@ export const MUSIC_VERSION_GAP_PX = 6;
 export const VERSION_LABEL_BOTTOM_PX = 10;
 /** The update notice / changelog tooltip, this far above the label's spot. */
 export const VERSION_NOTICE_ABOVE_PX = 34;
+
+// ── Handoffs & challenges: review stamps + round chips ──────
+/** Stamp fills with white text: both above 7:1 contrast. The icon and word carry the
+ *  verdict; colour only repeats it. */
+export const STAMP_PASS_FILL = '#1b5e20';
+export const STAMP_FAIL_FILL = '#9b1c1c';
+export const STAMP_TEXT = '#ffffff';
+/** Round chip: dark on its own; amber with black text (and the words) over the limit. */
+export const ROUND_CHIP_FILL = '#3a3a52';
+export const ROUND_CHIP_WARN_FILL = '#ffc107';
+/** The handoff document: a light sheet, dark outline and ruled lines. */
+export const HANDOFF_PAPER_FILL = '#f5f1e6';
+export const HANDOFF_PAPER_INK = '#0a0a14';

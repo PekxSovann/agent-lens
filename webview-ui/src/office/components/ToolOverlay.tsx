@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import {
   BADGE_GAP_PX,
+  BADGE_OUTLINE_COLOR,
+  BADGE_TEXT_DARK,
   BUBBLE_FADE_DURATION_SEC,
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
@@ -14,6 +16,11 @@ import {
   OVERLAY_BUBBLE_Z_INDEX,
   OVERLAY_LABEL_SELECTED_Z_INDEX,
   OVERLAY_LABEL_Z_INDEX,
+  ROUND_CHIP_FILL,
+  ROUND_CHIP_WARN_FILL,
+  STAMP_FAIL_FILL,
+  STAMP_PASS_FILL,
+  STAMP_TEXT,
   TEAM_LEAD_COLOR,
   TEAM_ROLE_COLOR,
   TOOL_OVERLAY_GAP_PX,
@@ -21,6 +28,15 @@ import {
 } from '../../constants.js';
 import type { SubagentCharacter } from '../../hooks/useExtensionMessages.js';
 import { badgeKey, badgeLook } from '../badge.js';
+import {
+  type ReviewStamp,
+  roundsFor,
+  roundText,
+  roundWarns,
+  stampFor,
+  stampLabel,
+  stampText,
+} from '../challenges.js';
 import { ContextBar } from '../ContextBar.js';
 import { contextLeft } from '../contextGauge.js';
 import type { OfficeState } from '../engine/officeState.js';
@@ -48,6 +64,10 @@ interface ToolOverlayProps {
   /** Absent: no close button (agent control is off). */
   onCloseAgent?: (id: number) => void;
   alwaysShowOverlay: boolean;
+  /** Last review verdict per character (badgeKey). */
+  reviewStamps: Record<string, ReviewStamp>;
+  /** Review rounds per lead. */
+  reviewRounds: Record<number, Record<string, number>>;
 }
 
 /** Derive a short human-readable activity string from tools/status */
@@ -114,12 +134,15 @@ export function ToolOverlay({
   panRef,
   onCloseAgent,
   alwaysShowOverlay,
+  reviewStamps,
+  reviewRounds,
 }: ToolOverlayProps) {
-  const [, setTick] = useState(0);
+  // The frame's time (ms epoch): re-renders every frame, and times the review stamps.
+  const [now, setNow] = useState(0);
   useEffect(() => {
     let rafId = 0;
     const tick = () => {
-      setTick((n) => n + 1);
+      setNow(Date.now());
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -148,6 +171,9 @@ export function ToolOverlay({
 
   // All character IDs
   const allIds = [...agents, ...subagentCharacters.map((s) => s.id)];
+  const liveSubKeys = new Set(
+    subagentCharacters.map((s) => badgeKey(s.parentAgentId, s.parentToolId)),
+  );
 
   return (
     <>
@@ -198,33 +224,79 @@ export function ToolOverlay({
           );
         }
 
-        // Role badge at the feet, always shown: role text + office team name on the
-        // team's colour (never the colour alone). No animation.
         const sub = isSub ? subagentCharacters.find((s) => s.id === id) : undefined;
         const badge = officeState.badges.get(
           sub ? badgeKey(sub.parentAgentId, sub.parentToolId) : badgeKey(id),
         );
         const look = badge ? badgeLook(badge) : null;
-        const badgeNode = look && (
+        const ownKey = sub ? badgeKey(sub.parentAgentId, sub.parentToolId) : badgeKey(id);
+        const stamp = stampFor(ownKey, reviewStamps, liveSubKeys);
+        const shownStamp = stamp && stamp.until > now ? stamp : undefined;
+        const rounds = isSub ? [] : roundsFor(id, reviewRounds);
+        // At the feet, always shown: the role badge (role text + office team name on the
+        // team's colour, never the colour alone), then a review stamp and round chips.
+        const badgeNode = (look || shownStamp || rounds.length > 0) && (
           <div
-            className="absolute -translate-x-1/2 pointer-events-none whitespace-nowrap leading-none px-3 pb-2"
+            className="absolute -translate-x-1/2 pointer-events-none flex flex-col items-center gap-2 leading-none whitespace-nowrap"
             style={{
               left: project.toScreenX(ch.x),
               top:
                 project.toScreenY(
                   ch.y + (ch.state === CharacterState.TYPE ? CHARACTER_SITTING_OFFSET_PX : 0),
                 ) + BADGE_GAP_PX,
-              background: look.fill,
-              color: look.textColor,
-              border: `2px solid ${look.outline}`,
               fontSize: '14px',
               zIndex: OVERLAY_LABEL_Z_INDEX,
             }}
-            data-testid="agent-badge"
-            data-agent-id={id}
-            title={look.label}
           >
-            {look.teamName ? `${look.role} · ${look.teamName}` : look.role}
+            {look && (
+              <div
+                className="px-3 pb-2"
+                style={{
+                  background: look.fill,
+                  color: look.textColor,
+                  border: `2px solid ${look.outline}`,
+                }}
+                data-testid="agent-badge"
+                data-agent-id={id}
+                title={look.label}
+              >
+                {look.teamName ? `${look.role} · ${look.teamName}` : look.role}
+              </div>
+            )}
+            {shownStamp && (
+              // Hoverable for the evidence tooltip; the words are in the DOM for screen readers.
+              <div
+                className="px-3 pb-2 pointer-events-auto"
+                style={{
+                  background: shownStamp.verdict === 'pass' ? STAMP_PASS_FILL : STAMP_FAIL_FILL,
+                  color: STAMP_TEXT,
+                  border: `2px solid ${BADGE_OUTLINE_COLOR}`,
+                }}
+                title={stampLabel(shownStamp)}
+                data-testid="review-stamp"
+                data-agent-id={id}
+              >
+                <span aria-hidden="true">{stampText(shownStamp)}</span>
+                <span className="sr-only">{stampLabel(shownStamp)}</span>
+              </div>
+            )}
+            {rounds.map((r) => (
+              <div
+                key={r.reviewer}
+                className="px-3 pb-2"
+                style={{
+                  background: roundWarns(r) ? ROUND_CHIP_WARN_FILL : ROUND_CHIP_FILL,
+                  color: roundWarns(r) ? BADGE_TEXT_DARK : STAMP_TEXT,
+                  border: `2px solid ${BADGE_OUTLINE_COLOR}`,
+                }}
+                data-testid="review-rounds"
+                data-agent-id={id}
+                title={`${roundText(r)} with ${r.reviewer}`}
+              >
+                {roundWarns(r) && <span aria-hidden="true">⚠ </span>}
+                {roundText(r)}
+              </div>
+            ))}
           </div>
         );
 

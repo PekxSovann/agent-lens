@@ -7,7 +7,7 @@ import { pathsMatch } from './pathKey.js';
 import type { SessionRouter } from './sessionRouter.js';
 import { getInlineTeammates, hasInlineTeammates, hasPromotedBackgroundAgent } from './teamUtils.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from './timerManager.js';
-import { notifyBackgroundAgentCompleted } from './transcriptParser.js';
+import { getChallengeListener, notifyBackgroundAgentCompleted } from './transcriptParser.js';
 import type { AgentState } from './types.js';
 
 const debug = process.env.PIXEL_AGENTS_DEBUG !== '0';
@@ -594,8 +594,14 @@ export class HookEventHandler {
       for (const [id, a] of stopped) {
         this.markAgentWaiting(a, id);
       }
+      // A teammate's verdict is read from its own transcript; a helper's from here (also
+      // when the CLI names nobody: Challenges skips a stop that names a teammate).
+      if (!stoppedPath || stopped.length === 0) this.reportSubagentStop(normEvent, agentId);
       return;
     }
+
+    // Before the sub-agent's character is cleared: its verdict stamps the right one.
+    this.reportSubagentStop(normEvent, agentId);
 
     // Old-style within-turn subagents: find a parent tool that actually has tracked
     // sub-agents. The `activeSubagentToolIds.has(toolId)` gate below prevents us
@@ -617,6 +623,18 @@ export class HookEventHandler {
       type: 'subagentClear',
       id: agentId,
       parentToolId,
+    });
+  }
+
+  /** A sub-agent's last message, for its review verdict (challenges.ts). */
+  private reportSubagentStop(
+    normEvent: Extract<AgentEvent, { kind: 'subagentEnd' }>,
+    agentId: number,
+  ): void {
+    getChallengeListener()?.subagentStop(agentId, {
+      agentType: normEvent.agentType,
+      message: normEvent.lastAssistantMessage,
+      transcriptPath: normEvent.agentTranscriptPath,
     });
   }
 

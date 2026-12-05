@@ -29,6 +29,8 @@ import {
   GHOST_PREVIEW_TINT_ALPHA,
   GHOST_VALID_TINT,
   GRID_LINE_COLOR,
+  HANDOFF_PAPER_FILL,
+  HANDOFF_PAPER_INK,
   HEADLESS_CHARACTER_ALPHA,
   HOVERED_OUTLINE_ALPHA,
   OUTLINE_Z_SORT_OFFSET,
@@ -994,4 +996,29 @@ export function renderFrame(
   }
 
   return { offsetX, offsetY };
+}
+
+const PAPER_W = 6;
+const PAPER_H = 8;
+
+/** The documents of handoffs in flight (officeState.handoffPapers): a small sheet with
+ *  two ruled lines and a dark outline, readable on any floor. */
+export function renderHandoffs(
+  ctx: CanvasRenderingContext2D,
+  papers: ReadonlyArray<{ x: number; y: number }>,
+  offsetX: number,
+  offsetY: number,
+  zoom: number,
+): void {
+  for (const p of papers) {
+    const x = Math.round(offsetX + (p.x - PAPER_W / 2) * zoom);
+    const y = Math.round(offsetY + (p.y - PAPER_H) * zoom);
+    ctx.fillStyle = HANDOFF_PAPER_INK;
+    ctx.fillRect(x - zoom, y - zoom, (PAPER_W + 2) * zoom, (PAPER_H + 2) * zoom);
+    ctx.fillStyle = HANDOFF_PAPER_FILL;
+    ctx.fillRect(x, y, PAPER_W * zoom, PAPER_H * zoom);
+    ctx.fillStyle = HANDOFF_PAPER_INK;
+    ctx.fillRect(x + zoom, y + 2 * zoom, (PAPER_W - 2) * zoom, zoom);
+    ctx.fillRect(x + zoom, y + 5 * zoom, (PAPER_W - 3) * zoom, zoom);
+  }
 }

@@ -6,6 +6,7 @@ import * as path from 'path';
 
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
+import type { Challenges } from './challenges.js';
 import type {
   AssetCache,
   ReloadAssetsSideEffect,
@@ -77,6 +78,7 @@ export class PixelAgentsServer {
     ptyManager?: TerminalSessions;
     officeTeams?: OfficeTeams;
     endedAgents?: EndedAgents;
+    challenges?: Challenges;
     /** Package root holding dist/hooks/ (standalone; see HttpServerOptions). */
     packageRoot?: string;
     /** Extra privileged Host names (standalone; see wsAuth.privilegedHostnames). */
@@ -157,6 +159,7 @@ export class PixelAgentsServer {
       ptyManager: options?.ptyManager,
       officeTeams: options?.officeTeams,
       endedAgents: options?.endedAgents,
+      challenges: options?.challenges,
       packageRoot: options?.packageRoot,
       allowedHosts: standalone?.allowedHosts,
       allowControl: standalone?.allowControl,

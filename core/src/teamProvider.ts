@@ -119,6 +119,10 @@ export interface TeamProvider {
    *  Claude: a non-empty `name`, unless the call runs in the foreground. */
   namesTeammate?(toolName: string, input: Record<string, unknown>): boolean;
 
+  /** The spawn tool id a sub-agent transcript belongs to (Claude: the `toolUseId` of
+   *  its `.meta.json` sidecar), to tell which of several same-type sub-agents stopped. */
+  spawnToolIdOfTranscript?(jsonlPath: string): string | undefined;
+
   /** Return team metadata for a session if it participates in a team.
    *  Provider decides where to look (sidecar file, JSONL header, DB, etc.).
    *  Returns null if the session is not part of a team.

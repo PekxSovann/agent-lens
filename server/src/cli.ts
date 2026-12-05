@@ -18,6 +18,7 @@ import {
   loadAllPets,
   loadExternalCharacters,
 } from './assetReload.js';
+import { Challenges } from './challenges.js';
 import { getCharacterProfiles, watchCharacterProfiles } from './characterProfilesPersistence.js';
 import type { AssetCache, ReloadAssetsSideEffect } from './clientMessageHandler.js';
 import {
@@ -54,6 +55,7 @@ import { PtySessionManager } from './terminal/ptySessionManager.js';
 import { RemotePtySessions, startPtyHostProcess } from './terminal/remotePtySessions.js';
 import { reattachTerminalAgents } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
+import { setChallengeListener } from './transcriptParser.js';
 import { isLoopbackHost, normalizeHostname } from './wsAuth.js';
 
 // ── Argument parsing ──────────────────────────────────────────
@@ -347,6 +349,10 @@ async function main(): Promise<void> {
     // Before any agent appears (reattach below) or socket connects: badges precede agentCreated.
     const officeTeams = new OfficeTeams(store, () => [hostDirectory()], claudeProvider);
     const endedAgents = new EndedAgents(store);
+    const challenges = new Challenges(store, claudeProvider, (id, name) =>
+      officeTeams.roleOf(id, name),
+    );
+    setChallengeListener(challenges);
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
@@ -453,6 +459,7 @@ async function main(): Promise<void> {
       ptyManager,
       officeTeams,
       endedAgents,
+      challenges,
       packageRoot,
       allowedHosts: args.allowedHosts,
       rotateToken: args.rotateToken,
@@ -563,6 +570,8 @@ async function main(): Promise<void> {
       characterProfilesWatcher.dispose();
       officeTeams.dispose();
       endedAgents.dispose();
+      setChallengeListener(null);
+      challenges.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
       // every terminal is gone, and the next server starts with no agents.

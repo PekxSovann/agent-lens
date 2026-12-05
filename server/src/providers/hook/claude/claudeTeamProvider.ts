@@ -245,6 +245,12 @@ export const claudeTeamProvider: TeamProvider = {
 
   toolResultIds,
 
+  spawnToolIdOfTranscript(jsonlPath) {
+    // Only an agent transcript's own sidecar: the path comes from a hook payload.
+    if (!AGENT_TRANSCRIPT_NAME.test(path.basename(jsonlPath))) return undefined;
+    return parseSidecarMeta(jsonlPath)?.toolUseId;
+  },
+
   namesTeammate(_toolName, input) {
     // A named spawn is a Teammate-to-be, unless it explicitly runs in the
     // foreground: then it is in-turn work whatever its name, a Sub-agent.

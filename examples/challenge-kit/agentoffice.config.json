@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "teams": [
+    {
+      "id": "backend",
+      "name": "Backend",
+      "color": "#0072B2",
+      "members": ["backend-builder-a", "backend-builder-b", "code-reviewer"],
+      "areas": ["Backend"]
+    }
+  ],
+  "roles": { "code-reviewer": "reviewer" }
+}

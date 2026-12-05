@@ -6,6 +6,7 @@ import Fastify from 'fastify';
 import { agentCreatedMessage } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
+import type { Challenges } from './challenges.js';
 import type {
   AssetCache,
   ReloadAssetsSideEffect,
@@ -73,6 +74,8 @@ export interface HttpServerOptions {
   officeTeams?: OfficeTeams;
   /** Recently ended agents (standalone): the Needs-you board's Ended section. */
   endedAgents?: EndedAgents;
+  /** Handoffs, review verdicts and rounds (standalone): replayed on connect. */
+  challenges?: Challenges;
   /** The package root holding dist/hooks/ (standalone), from which the Usage
    *  Bars toggle installs the status line bridge script. */
   packageRoot?: string;
@@ -320,6 +323,7 @@ function registerWebSocketRoute(
           ptyManager: options.ptyManager,
           officeTeams: options.officeTeams,
           endedAgents: options.endedAgents,
+          challenges: options.challenges,
         });
       } catch {
         // Malformed JSON, ignore

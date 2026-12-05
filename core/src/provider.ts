@@ -47,6 +47,11 @@ export type AgentEvent =
       /** The stopped sub-agent's own transcript, when the CLI names it: tells
        *  WHICH of a lead's in-process teammates finished. */
       agentTranscriptPath?: string;
+      /** The stopped sub-agent's type (Claude: `agent_type`), when the CLI names it. */
+      agentType?: string;
+      /** Its final message (Claude: `last_assistant_message`): read for a review
+       *  verdict, never stored or sent on. */
+      lastAssistantMessage?: string;
     }
   | {
       kind: 'subagentTurnEnd';

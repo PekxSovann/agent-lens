@@ -14,7 +14,13 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import type { AgentBadge, Directory, TeamConfig, TeamSetup } from '../../core/src/messages.js';
+import type {
+  AgentBadge,
+  AgentRole,
+  Directory,
+  TeamConfig,
+  TeamSetup,
+} from '../../core/src/messages.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import {
   agentNameFromMarkdown,
@@ -312,6 +318,12 @@ export class OfficeTeams {
       parentToolId: sub.parentToolId,
       ...resolveTeamRole(config, { isMain: false, name: sub.agentType }),
     };
+  }
+
+  /** The role `name` (a sub-agent type or teammate name) has in agent `agentId`'s Directory. */
+  roleOf(agentId: number, name: string): AgentRole | undefined {
+    const agent = this.store.get(agentId);
+    return agent && resolveTeamRole(this.configOf(agent), { isMain: false, name }).role;
   }
 
   private rebroadcast(): void {

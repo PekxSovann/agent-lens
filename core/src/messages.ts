@@ -26,6 +26,9 @@ export type ServerMessage =
   | AgentTeamInfo
   | AgentBadge
   | EndedAgents
+  | AgentHandoff
+  | ReviewVerdict
+  | ReviewRounds
   | TeamSetup
   | AgentContextUsage
   | LayoutLoaded
@@ -251,6 +254,35 @@ export interface EndedAgent {
 }
 
 export type AgentEndReason = 'session-end' | 'closed' | 'stale' | 'left-team' | 'finished';
+
+export interface AgentHandoff {
+  type: 'agentHandoff';
+  id: number;
+  toId?: number;
+  parentToolId?: string;
+  kind: HandoffKind;
+}
+
+export type HandoffKind = 'spawn' | 'message';
+
+export interface ReviewVerdict {
+  type: 'reviewVerdict';
+  id: number;
+  parentToolId?: string;
+  reviewer?: string;
+  verdict: Verdict;
+  evidence?: string;
+  at: number;
+}
+
+export type Verdict = 'pass' | 'fail';
+
+export interface ReviewRounds {
+  type: 'reviewRounds';
+  id: number;
+  reviewer: string;
+  count: number;
+}
 
 export interface TeamSetup {
   type: 'teamSetup';

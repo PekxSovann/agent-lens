@@ -102,6 +102,10 @@ components:
         - $ref: '#/components/schemas/AgentBadge'
         # Needs-you board: agents that ended recently
         - $ref: '#/components/schemas/EndedAgents'
+        # Handoffs & challenges: documents travelling, review verdicts, review rounds
+        - $ref: '#/components/schemas/AgentHandoff'
+        - $ref: '#/components/schemas/ReviewVerdict'
+        - $ref: '#/components/schemas/ReviewRounds'
         - $ref: '#/components/schemas/TeamSetup'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
@@ -1568,6 +1572,88 @@ components:
           $ref: '#/components/schemas/AgentRole'
         team:
           $ref: '#/components/schemas/OfficeTeam'
+
+    AgentHandoff:
+      description: |
+        Work handed from agent `id` to another: a spawn (a lead starts a
+        sub-agent or a teammate) or a message (SendMessage to a teammate).
+        The receiver is `toId` (an agent), or the sub-agent that `id`'s tool
+        `parentToolId` spawned. The office shows a document travelling between
+        them. Never replayed on reconnect (a passing animation).
+      type: object
+      additionalProperties: false
+      required: [type, id, kind]
+      properties:
+        type:
+          const: agentHandoff
+        id:
+          type: integer
+        toId:
+          type: integer
+        parentToolId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/HandoffKind'
+
+    HandoffKind:
+      type: string
+      enum: [spawn, message]
+
+    ReviewVerdict:
+      description: |
+        A reviewer finished with an explicit `VERDICT: PASS` or `VERDICT: FAIL`
+        line (the last one wins). Only for agents whose role is reviewer. With
+        `parentToolId` it is for the sub-agent that tool of agent `id` spawned.
+        `evidence` is the rest of that line (or the next line), redacted and
+        cut to 120 characters; the message itself is never sent. Each agent's
+        last verdict is resent on connect while the agent lives, unless a later
+        turn of that reviewer cleared it. A sub-agent's verdict that can't be
+        told apart from a parallel one of the same type comes without
+        `parentToolId`, on the lead.
+      type: object
+      additionalProperties: false
+      required: [type, id, verdict, at]
+      properties:
+        type:
+          const: reviewVerdict
+        id:
+          type: integer
+        parentToolId:
+          type: string
+        reviewer:
+          type: string
+          description: The reviewer's sub-agent type or teammate name.
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        evidence:
+          type: string
+        at:
+          type: integer
+          description: |
+            When the verdict was given (ms since the epoch): a stamp shows for
+            15 s from then, so a reconnect doesn't bring an old one back.
+
+    Verdict:
+      type: string
+      enum: [pass, fail]
+
+    ReviewRounds:
+      description: |
+        How many times lead `id` sent work to `reviewer` (a sub-agent type or
+        teammate name whose role is reviewer) since the owner's last prompt.
+        More than 2 rounds is a warning. Resent on connect.
+      type: object
+      additionalProperties: false
+      required: [type, id, reviewer, count]
+      properties:
+        type:
+          const: reviewRounds
+        id:
+          type: integer
+        reviewer:
+          type: string
+        count:
+          type: integer
 
     EndedAgents:
       description: |

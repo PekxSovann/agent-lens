@@ -6,6 +6,8 @@ import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { cardOrderOf } from '../components/cardBar.js';
 import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
+import { badgeKey } from '../office/badge.js';
+import { dropStampsOf, type ReviewStamp, stampOf } from '../office/challenges.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
 import {
@@ -104,6 +106,10 @@ interface ExtensionMessageState {
   permissionBubbles: Record<number, true>;
   /** Recently ended agents (endedAgents), for the Needs-you board. */
   endedAgents: EndedAgent[];
+  /** Last review verdict per character (badgeKey), for its stamp and board row. */
+  reviewStamps: Record<string, ReviewStamp>;
+  /** Review rounds per lead: reviewer → count. */
+  reviewRounds: Record<number, Record<string, number>>;
   /** Latch: true once an agent has had any activity (first tool or status). */
   agentSeenActivity: Record<number, boolean>;
   subagentTools: Record<number, Record<string, ToolActivity[]>>;
@@ -201,6 +207,8 @@ export function useExtensionMessages(
   const [agentStatuses, setAgentStatuses] = useState<Record<number, string>>({});
   const [agentAwaitingInput, setAgentAwaitingInput] = useState<Record<number, boolean>>({});
   const [endedAgents, setEndedAgents] = useState<EndedAgent[]>([]);
+  const [reviewStamps, setReviewStamps] = useState<Record<string, ReviewStamp>>({});
+  const [reviewRounds, setReviewRounds] = useState<Record<number, Record<string, number>>>({});
   const [permissionBubbles, setPermissionBubbles] = useState<Record<number, true>>({});
   const [agentSeenActivity, setAgentSeenActivity] = useState<Record<number, boolean>>({});
   const markSeenActivity = (id: number) =>
@@ -318,6 +326,8 @@ export function useExtensionMessages(
       setAgentAwaitingInput((prev) => omitKey(prev, id));
       setPermissionBubbles((prev) => omitKey(prev, id));
       setAgentSeenActivity((prev) => omitKey(prev, id));
+      setReviewStamps((prev) => dropStampsOf(prev, id));
+      setReviewRounds((prev) => omitKey(prev, id));
       setSubagentTools((prev) => omitKey(prev, id));
       // Remove all sub-agent characters belonging to this agent
       delete backgroundParentToolIdsRef.current[id];
@@ -499,6 +509,24 @@ export function useExtensionMessages(
         saveAgentSeats(os);
       } else if (msg.type === 'endedAgents') {
         setEndedAgents(msg.entries);
+      } else if (msg.type === 'agentHandoff') {
+        const to =
+          msg.toId ??
+          (msg.parentToolId !== undefined
+            ? { parentId: msg.id, parentToolId: msg.parentToolId }
+            : undefined);
+        if (to !== undefined) os.addHandoff(msg.id, to);
+      } else if (msg.type === 'reviewVerdict') {
+        const stamp = stampOf(msg, os.characters.get(msg.id)?.agentName);
+        setReviewStamps((prev) => ({ ...prev, [badgeKey(msg.id, msg.parentToolId)]: stamp }));
+      } else if (msg.type === 'reviewRounds') {
+        const { id, reviewer, count } = msg;
+        setReviewRounds((prev) => {
+          const mine = { ...prev[id] };
+          if (count > 0) mine[reviewer] = count;
+          else delete mine[reviewer];
+          return { ...prev, [id]: mine };
+        });
       } else if (msg.type === 'agentClosed') {
         closeAgent(os, msg.id as number);
       } else if (msg.type === 'existingAgents') {
@@ -666,6 +694,14 @@ export function useExtensionMessages(
         const awaiting = status === 'waiting' && msg.awaitingInput === true;
         setAgentAwaitingInput((prev) => (awaiting ? { ...prev, [id]: true } : omitKey(prev, id)));
         os.setAgentActive(id, status === 'active');
+        // A reviewer's next turn takes its own stamp off the office (the board keeps it).
+        // A stamp placed on a lead for its sub-agent is no turn of the lead's.
+        if (status === 'active') {
+          setReviewStamps((prev) => {
+            const s = prev[badgeKey(id)];
+            return s?.own && s.until > 0 ? { ...prev, [badgeKey(id)]: { ...s, until: 0 } } : prev;
+          });
+        }
         if (status === 'waiting') {
           os.showWaitingBubble(id, msg.awaitingInput === true); // replaces a permission bubble
           setPermissionBubbles((prev) => omitKey(prev, id));
@@ -988,6 +1024,8 @@ export function useExtensionMessages(
     agentAwaitingInput,
     permissionBubbles,
     endedAgents,
+    reviewStamps,
+    reviewRounds,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,

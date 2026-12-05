@@ -1,5 +1,6 @@
 import type { AgentEndReason, AgentRole, EndedAgent } from '../../../core/src/messages.js';
 import { ROLE_BADGE_TEXT } from '../office/badge.js';
+import type { ReviewStamp, RoundCount } from '../office/challenges.js';
 import { extractToolName } from '../office/toolUtils.js';
 import type { ToolActivity } from '../office/types.js';
 
@@ -53,7 +54,13 @@ export interface BoardRow {
   endedAt?: number;
   /** When it entered this section (ms epoch): set by trackSince. */
   since?: number;
+  /** Its last review verdict (a reviewer's, or a lead's gone reviewer sub-agent's). */
+  verdict?: BoardVerdict;
+  /** A lead's review rounds. */
+  rounds?: RoundCount[];
 }
+
+export type BoardVerdict = Pick<ReviewStamp, 'verdict' | 'evidence' | 'reviewer'>;
 
 export interface BoardLiveAgent {
   id: number;
@@ -66,6 +73,8 @@ export interface BoardLiveAgent {
   awaitingInput: boolean;
   /** The character shows a permission bubble (covers prompts with no tracked tool). */
   permissionBubble: boolean;
+  verdict?: BoardVerdict;
+  rounds?: RoundCount[];
 }
 
 export interface BoardSubagent {
@@ -78,6 +87,7 @@ export interface BoardSubagent {
   permission: boolean;
   /** Its newest running tool's status text, if any. */
   activeStatus?: string;
+  verdict?: BoardVerdict;
 }
 
 const END_REASON_TEXT: Record<AgentEndReason, string> = {
@@ -148,6 +158,8 @@ export function buildBoard(
       badge: a.badge,
       detail,
       endedAt: endedEntry?.endedAt,
+      ...(a.verdict ? { verdict: a.verdict } : {}),
+      ...(a.rounds?.length ? { rounds: a.rounds } : {}),
     });
     for (const s of subs) {
       out[bucket].push({
@@ -159,6 +171,7 @@ export function buildBoard(
         label: s.label,
         badge: s.badge,
         detail: s.permission ? 'Permission needed' : (s.activeStatus ?? 'Idle'),
+        ...(s.verdict ? { verdict: s.verdict } : {}),
       });
     }
   }

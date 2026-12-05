@@ -110,6 +110,52 @@ export function setTeamSwitchCallback(
   teamSwitchCallback = cb;
 }
 
+/** Handoffs & challenges (challenges.ts): fed the tool calls, assistant text and owner
+ *  prompts read here, and the SubagentStop hook's last message (hookEventHandler). */
+export interface ChallengeListener {
+  toolUse(agentId: number, toolId: string, toolName: string, input: Record<string, unknown>): void;
+  assistantText(agentId: number, text: string): void;
+  userPrompt(agentId: number): void;
+  subagentStop(
+    leadId: number,
+    stop: { agentType?: string; message?: string; transcriptPath?: string },
+  ): void;
+}
+
+let challengeListener: ChallengeListener | null = null;
+
+export function setChallengeListener(listener: ChallengeListener | null): void {
+  challengeListener = listener;
+}
+
+export function getChallengeListener(): ChallengeListener | null {
+  return challengeListener;
+}
+
+/** The text blocks of a message's content ('' / none when there are none). */
+function textsOf(content: unknown): string[] {
+  if (typeof content === 'string') return [content];
+  if (!Array.isArray(content)) return [];
+  return content
+    .filter(
+      (b): b is { type: 'text'; text: string } => b?.type === 'text' && typeof b.text === 'string',
+    )
+    .map((b) => b.text);
+}
+
+const textOf = (content: unknown): string => textsOf(content).join('\n');
+
+/**
+ * Whether a user record is the owner typing: not a record the CLI marks as its own
+ * (isMeta: local-command caveats; isCompactSummary: the "continued from a previous
+ * conversation" summary), and at least one text block that isn't a tag the CLI or an
+ * IDE injects (<task-notification>, <ide_opened_file>, <ide_selection>, ...).
+ */
+export function isOwnerPrompt(record: Record<string, unknown>, content: unknown): boolean {
+  if (record.isMeta === true || record.isCompactSummary === true) return false;
+  return textsOf(content).some((t) => t.trim() !== '' && !t.trimStart().startsWith('<'));
+}
+
 /** Format a tool status line. Delegates to the active HookProvider's formatToolStatus.
  *  Invariant: a provider is registered before any transcript lines are parsed. */
 export function formatToolStatus(toolName: string, input: Record<string, unknown>): string {
@@ -175,6 +221,8 @@ export function processTranscriptLine(
         input?: Record<string, unknown>;
       }>;
       const hasToolUse = blocks.some((b) => b.type === 'tool_use');
+      const text = textOf(blocks);
+      if (text) challengeListener?.assistantText(agentId, text);
 
       if (hasToolUse) {
         cancelWaitingTimer(agentId, waitingTimers);
@@ -258,6 +306,8 @@ export function processTranscriptLine(
                 isTeammateSpawn: isTeammateSpawn || undefined,
               });
             }
+            // After agentToolStart: the office creates the sub-agent the document goes to.
+            challengeListener?.toolUse(agentId, block.id, toolName, block.input ?? {});
           }
         }
         // Skip heuristic timer when hooks are active OR for teammates.
@@ -278,6 +328,7 @@ export function processTranscriptLine(
         }
       }
     } else if (record.type === 'assistant' && typeof assistantContent === 'string') {
+      challengeListener?.assistantText(agentId, assistantContent);
       // Text-only assistant response (content is a string, not an array)
       if (!agent.hadToolsInTurn && !agent.hookDelivered) {
         startWaitingTimer(agentId, TEXT_IDLE_DELAY_MS, agents, waitingTimers);
@@ -433,12 +484,14 @@ export function processTranscriptLine(
           }
         } else {
           // New user text prompt — new turn starting
+          if (isOwnerPrompt(record, content)) challengeListener?.userPrompt(agentId);
           cancelWaitingTimer(agentId, waitingTimers);
           clearAgentActivity(agent, agentId, agents, permissionTimers);
           agent.hadToolsInTurn = false;
         }
       } else if (typeof content === 'string' && content.trim()) {
         // New user text prompt — new turn starting
+        if (isOwnerPrompt(record, content)) challengeListener?.userPrompt(agentId);
         cancelWaitingTimer(agentId, waitingTimers);
         clearAgentActivity(agent, agentId, agents, permissionTimers);
         agent.hadToolsInTurn = false;

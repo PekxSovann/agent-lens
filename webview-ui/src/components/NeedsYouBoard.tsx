@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
+import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
 import { BOARD_SECTIONS, type BoardBucket, type BoardRow, formatSince } from './board.js';
 import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
@@ -178,6 +180,34 @@ function BoardRowView({
         <span className="ml-auto text-xs text-text-muted shrink-0">{since}</span>
       </span>
       <span className="block text-sm text-text-muted truncate">{row.detail}</span>
+      {row.verdict && (
+        <span
+          className="block text-sm truncate"
+          title={stampLabel(row.verdict)}
+          data-testid="board-verdict"
+        >
+          <span
+            className="text-xs px-4 mr-6"
+            style={{
+              background: row.verdict.verdict === 'pass' ? STAMP_PASS_FILL : STAMP_FAIL_FILL,
+              color: STAMP_TEXT,
+            }}
+          >
+            {stampText(row.verdict)}
+          </span>
+          {row.verdict.evidence}
+        </span>
+      )}
+      {row.rounds?.map((r) => (
+        <span
+          key={r.reviewer}
+          className={`block text-xs truncate ${roundWarns(r) ? 'text-status-permission' : 'text-text-muted'}`}
+          data-testid="board-rounds"
+        >
+          {roundWarns(r) && <span aria-hidden="true">⚠ </span>}
+          {roundText(r)} · {r.reviewer}
+        </span>
+      ))}
     </>
   );
   const cls = 'w-full text-left px-6 py-2 border-2 border-transparent block';

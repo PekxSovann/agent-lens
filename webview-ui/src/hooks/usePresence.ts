@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { MENU_POP_OUT_MS } from '../constants.js';
 
@@ -31,6 +31,23 @@ export function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
     : false;
+}
+
+/** prefers-reduced-motion in a ref, kept current by the media query's change event:
+ *  for per-frame readers (the canvas), so they don't query it every frame. */
+export function useReducedMotionRef(): { readonly current: boolean } {
+  const ref = useRef(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      ref.current = mq.matches;
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return ref;
 }
 
 /** The class that plays a menu's open or close (index.css, "Menu juice"). */

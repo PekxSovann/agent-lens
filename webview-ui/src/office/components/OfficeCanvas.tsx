@@ -9,6 +9,7 @@ import {
   ZOOM_MIN,
   ZOOM_SCROLL_THRESHOLD,
 } from '../../constants.js';
+import { useReducedMotionRef } from '../../hooks/usePresence.js';
 import { unlockAudio } from '../../notificationSound.js';
 import { transport } from '../../transport/index.js';
 import { furnitureAt } from '../editor/editorActions.js';
@@ -17,7 +18,7 @@ import type { EditorState, SelectionButton } from '../editor/editorState.js';
 import { startGameLoop } from '../engine/gameLoop.js';
 import type { OfficeState } from '../engine/officeState.js';
 import type { EditorRenderState, SelectionRenderState } from '../engine/renderer.js';
-import { renderFrame } from '../engine/renderer.js';
+import { renderFrame, renderHandoffs } from '../engine/renderer.js';
 import type { ButtonBounds } from '../engine/selectionButtons.js';
 import { selectionButtonAt as buttonAt } from '../engine/selectionButtons.js';
 import { EditTool, TILE_SIZE } from '../types.js';
@@ -128,6 +129,8 @@ export function OfficeCanvas({
     // No ctx.scale(dpr) — we render directly in device pixels
   }, []);
 
+  const reducedMotionRef = useReducedMotionRef();
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -210,6 +213,13 @@ export function OfficeCanvas({
           officeState.pets,
         );
         offsetRef.current = { x: offsetX, y: offsetY };
+        renderHandoffs(
+          ctx,
+          officeState.handoffPapers(reducedMotionRef.current),
+          offsetX,
+          offsetY,
+          zoom,
+        );
 
         // Store delete/rotate button bounds for hit-testing
         deleteButtonBoundsRef.current = editorRender?.deleteButtonBounds ?? null;
@@ -235,6 +245,7 @@ export function OfficeCanvas({
   }, [
     officeState,
     resizeCanvas,
+    reducedMotionRef, // stable: the same ref every render
     isEditMode,
     editorState,
     _editorTick,

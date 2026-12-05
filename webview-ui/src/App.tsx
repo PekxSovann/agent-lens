@@ -50,6 +50,7 @@ import { useMobileMenu } from './mobile/useMobileMenu.js';
 import { useMobileShell } from './mobile/useMobileShell.js';
 import { MusicPlayer } from './music/MusicPlayer.js';
 import { badgeKey } from './office/badge.js';
+import { roundsFor, stampFor } from './office/challenges.js';
 import { OfficeCanvas } from './office/components/OfficeCanvas.js';
 import { ToolOverlay } from './office/components/ToolOverlay.js';
 import { EditorState } from './office/editor/editorState.js';
@@ -110,6 +111,8 @@ function App() {
     agentAwaitingInput,
     permissionBubbles,
     endedAgents,
+    reviewStamps,
+    reviewRounds,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,
@@ -444,6 +447,9 @@ function App() {
     const b = boardOffice.badges.get(key);
     return b && badgeText(b.role, b.team?.name);
   };
+  const liveSubKeys = new Set(
+    subagentCharacters.map((s) => badgeKey(s.parentAgentId, s.parentToolId)),
+  );
   const boardSections = buildBoard(
     agents.map((id) => {
       const ch = boardOffice.characters.get(id);
@@ -456,6 +462,8 @@ function App() {
         seenActivity: agentSeenActivity[id] === true,
         awaitingInput: agentAwaitingInput[id] === true,
         permissionBubble: permissionBubbles[id] === true,
+        verdict: stampFor(badgeKey(id), reviewStamps, liveSubKeys),
+        rounds: roundsFor(id, reviewRounds),
       };
     }),
     subagentCharacters.map((sub) => ({
@@ -468,6 +476,7 @@ function App() {
       activeStatus: subagentTools[sub.parentAgentId]?.[sub.parentToolId]
         ?.filter((t) => !t.done)
         .at(-1)?.status,
+      verdict: reviewStamps[badgeKey(sub.parentAgentId, sub.parentToolId)],
     })),
     endedAgents,
   );
@@ -761,6 +770,8 @@ function App() {
               panRef={editor.panRef}
               onCloseAgent={controlAllowed ? handleCloseAgent : undefined}
               alwaysShowOverlay={alwaysShowOverlay}
+              reviewStamps={reviewStamps}
+              reviewRounds={reviewRounds}
             />
           </div>
         </>

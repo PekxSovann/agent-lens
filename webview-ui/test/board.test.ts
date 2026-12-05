@@ -213,3 +213,41 @@ describe('since', () => {
     expect(formatSince(0, 49 * 3_600_000)).toBe('2 d');
   });
 });
+
+describe('buildBoard: review verdicts and rounds', () => {
+  it("shows a lead's verdict and rounds on its row, a sub-agent's on its own", () => {
+    const board = buildBoard(
+      [
+        live(1, {
+          verdict: { verdict: 'fail', evidence: 'missing test', reviewer: 'code-reviewer' },
+          rounds: [{ reviewer: 'code-reviewer', count: 3 }],
+        }),
+      ],
+      [
+        {
+          id: -1,
+          parentAgentId: 1,
+          parentToolId: 't',
+          label: 'review',
+          permission: false,
+          verdict: { verdict: 'pass' },
+        },
+      ],
+      [],
+    );
+    const [lead, sub] = board.done;
+    expect(lead.verdict).toEqual({
+      verdict: 'fail',
+      evidence: 'missing test',
+      reviewer: 'code-reviewer',
+    });
+    expect(lead.rounds).toEqual([{ reviewer: 'code-reviewer', count: 3 }]);
+    expect(sub.verdict).toEqual({ verdict: 'pass' });
+  });
+
+  it('a row with no review carries none', () => {
+    const [row] = buildBoard([live(1, { rounds: [] })], [], []).done;
+    expect(row.verdict).toBeUndefined();
+    expect(row.rounds).toBeUndefined();
+  });
+});

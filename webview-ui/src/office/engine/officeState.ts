@@ -42,6 +42,14 @@ import type {
 import { CharacterState, Direction, PetState, TILE_SIZE } from '../types.js';
 import { tickBlink } from './blink.js';
 import { createCharacter, restInChair, updateCharacter, updateHelper } from './characters.js';
+import {
+  type Handoff,
+  type HandoffTarget,
+  newHandoff,
+  paperPosition,
+  type Point,
+  stepHandoff,
+} from './handoffs.js';
 import { advanceMatrixEffect, startMatrixEffect } from './matrixEffectState.js';
 import { createPet, updatePet } from './petEntity.js';
 import { anchorTile, closestFreeSeat } from './seatPlacement.js';
@@ -160,6 +168,32 @@ export class OfficeState {
    * and the team's Areas are the first seats an agent tries. Arrives before the agent.
    */
   readonly badges = new Map<string, AgentBadge>();
+
+  /** Documents travelling between agents (`agentHandoff`), advanced in update(). */
+  handoffs: Handoff[] = [];
+
+  addHandoff(fromId: number, to: HandoffTarget): void {
+    this.handoffs.push(newHandoff(fromId, to));
+  }
+
+  private handoffTarget(to: HandoffTarget): Character | undefined {
+    const id = typeof to === 'number' ? to : this.getSubagentId(to.parentId, to.parentToolId);
+    const ch = id === null ? undefined : this.characters.get(id);
+    // A character still materializing (or leaving) is not there to hand to yet.
+    return ch && !ch.matrixEffect ? ch : undefined;
+  }
+
+  /** Where each travelling document is drawn (world px): handoffs whose sender and
+   *  receiver are both in the office. */
+  handoffPapers(reducedMotion: boolean): Point[] {
+    const out: Point[] = [];
+    for (const h of this.handoffs) {
+      const from = this.characters.get(h.fromId);
+      const to = this.handoffTarget(h.to);
+      if (from && to) out.push(paperPosition(h, from, to, reducedMotion));
+    }
+    return out;
+  }
 
   setBadge(badge: AgentBadge): void {
     this.badges.set(badgeKey(badge.id, badge.parentToolId), badge);
@@ -1293,6 +1327,10 @@ export class OfficeState {
     for (const id of toDelete) {
       this.characters.delete(id);
     }
+
+    this.handoffs = this.handoffs.filter((h) =>
+      stepHandoff(h, dt, this.characters.has(h.fromId), this.handoffTarget(h.to) !== undefined),
+    );
 
     // A PC turns on when its agent sits down to work, not when the turn starts.
     const lit = this.litWorkstations();
