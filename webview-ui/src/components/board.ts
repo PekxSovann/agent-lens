@@ -3,6 +3,8 @@ import type {
   AgentRole,
   Debate,
   EndedAgent,
+  ScheduleItem,
+  ScheduleSource,
   TokenCounts,
 } from '../../../core/src/messages.js';
 import { ROLE_BADGE_TEXT } from '../office/badge.js';
@@ -429,4 +431,38 @@ export function debateText(line: DebateLine, now: number): string {
   if (!line.waiting && line.since !== undefined) parts.push(formatSince(line.since, now));
   if (line.topic) parts.push(line.topic);
   return parts.join(' — ');
+}
+
+// -- Scheduler room (schedules) --
+
+/** Each schedule source's icon and word (never the icon alone). */
+export const SCHEDULE_SOURCE: Record<ScheduleSource, { icon: string; word: string }> = {
+  desktop: { icon: '🖥', word: 'Claude app' },
+  loop: { icon: '↻', word: '/loop' },
+  cron: { icon: '⏱', word: 'cron' },
+  launchd: { icon: '⚙', word: 'launchd' },
+};
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** "in 2 h (14:00)", "in 3 days (Tue 09:00)", or the item's note when the time is unknown. */
+export function nextRunText(
+  item: Pick<ScheduleItem, 'nextRunAt' | 'nextRunNote'>,
+  now: number,
+): string {
+  if (item.nextRunAt === undefined) return item.nextRunNote ?? 'next run unknown';
+  const at = new Date(item.nextRunAt);
+  const mins = Math.round((item.nextRunAt - now) / 60_000);
+  const rel =
+    mins < 1
+      ? 'in under a minute'
+      : mins < 60
+        ? `in ${mins} min`
+        : mins < 48 * 60
+          ? `in ${Math.round(mins / 60)} h`
+          : `in ${Math.round(mins / 1440)} days`;
+  const time = `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
+  const sameDay = new Date(now).toDateString() === at.toDateString();
+  return `${rel} (${sameDay ? time : `${WEEKDAYS[at.getDay()]} ${time}`})`;
 }

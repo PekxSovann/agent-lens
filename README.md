@@ -82,6 +82,26 @@ A team is a specialty: a name, a colour, its members (subagent types from `.clau
 
 [examples/challenge-kit](examples/challenge-kit) has two backend builders and a reviewer that plan independently, challenge each other's plan, then get a PASS/FAIL review. Copy it into a project and run its prompt in an interactive `claude` session (agent teams don't start in `claude -p`). In the office: a document travels with each handoff, the reviewer's stamp shows PASS or FAIL with its evidence, and a "Review round N" chip warns after 2 rounds.
 
+## Scheduler room
+
+The board's **Scheduled** section lists the scheduled Claude Code agents found on this computer and when each runs next: Claude desktop scheduled tasks (`~/.claude/scheduled-tasks/*/SKILL.md`: name and description only, the next run is shown in the Claude app), `/loop` tasks saved in a project's `.claude/scheduled_tasks.json`, `crontab` lines and `~/Library/LaunchAgents` plists that run `claude`. Commands show as a redacted 60-character summary; prompts are never shown. Cloud routines (`/schedule`) run on Anthropic's servers and aren't visible here. Rescanned every minute and when you open the office.
+
+To see a scheduled run in the **Scheduler** room with a `SCHEDULED · <job>` badge, give it a name in `AGENT_OFFICE_SCHEDULE` (up to 60 letters, digits, spaces, `_ . -`). The hook forwards only that value.
+
+```cron
+0 3 * * * cd ~/code/app && AGENT_OFFICE_SCHEDULE=nightly-review claude -p "review yesterday's PRs"
+```
+
+```xml
+<key>EnvironmentVariables</key>
+<dict>
+  <key>AGENT_OFFICE_SCHEDULE</key>
+  <string>nightly-review</string>
+</dict>
+```
+
+Without it, the run shows as a normal agent: no hook or transcript field reliably says a session was started by a scheduler.
+
 ## Security model
 
 - **Read-only by default.** The office watches; it never launches, resumes, closes or types into agents unless started with `--allow-control`. The one write it asks for is the hook install above, after you approve it. Layout, character and team edits only touch `~/.pixel-agents` and your project's `agentoffice.config.json`.
@@ -89,7 +109,7 @@ A team is a specialty: a name, a colour, its members (subagent types from `.clau
 - **Redaction.** API keys, tokens, passwords and similar secrets in hook payloads, tool labels and titles are replaced before anything is stored or sent to a browser, with a last pass on every broadcast.
 - **Local only.** The server listens on `127.0.0.1`. There is no hosted version and nothing is sent anywhere else.
 - **Answer cards** (`--allow-control` only). While a tokened office tab is open, visible and used (a click, key or mouse move) in the last 2 minutes, the hooks hold a permission prompt for up to 2 minutes, or an `AskUserQuestion` for up to about 5, so you can answer it from the Needs-you board: Allow once / Deny with a message, or pick options. **Allow** is offered only when the card shows the tool input exactly as it will run (nothing redacted or cut, no hidden characters), checked on the server; it never adds a permission rule. **Answer in the terminal** hands the prompt back at once; with no office open, or after the wait, Claude Code asks in the terminal as usual. Every outcome is logged to `~/.pixel-agents/replies-audit.jsonl` (0600). Viewers never see cards.
-- **Viewers** (`--public-view`, no token) see the office, agent names, redacted tool labels, teams and the board. They can't change anything and don't see your plan usage.
+- **Viewers** (`--public-view`, no token) see the office, agent names, redacted tool labels, teams and the board. They can't change anything and don't see your plan usage or your scheduled jobs.
 
 ## Rolling it out to a team
 

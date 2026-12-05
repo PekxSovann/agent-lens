@@ -30,6 +30,7 @@ export type ServerMessage =
   | ReviewVerdict
   | ReviewRounds
   | DebateState
+  | ScheduleList
   | TeamSetup
   | AgentToolError
   | ReplyPending
@@ -309,6 +310,30 @@ export interface Debate {
 export interface DebateParticipant {
   id: number;
   parentToolId?: string;
+}
+
+export interface ScheduleList {
+  type: 'schedules';
+  items: ScheduleItem[];
+  runs: ScheduledRun[];
+  notes: string[];
+}
+
+export interface ScheduleItem {
+  id: string;
+  source: ScheduleSource;
+  name: string;
+  detail?: string;
+  nextRunAt?: number;
+  nextRunNote?: string;
+  running?: number;
+}
+
+export type ScheduleSource = 'desktop' | 'loop' | 'cron' | 'launchd';
+
+export interface ScheduledRun {
+  agentId: number;
+  name: string;
 }
 
 export interface TeamSetup {

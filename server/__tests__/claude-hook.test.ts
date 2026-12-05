@@ -123,6 +123,30 @@ describe('claude-hook.js integration', () => {
     expect(JSON.parse(received[0]).session_id).toBe('abc');
   });
 
+  // Scheduled runs: only a valid AGENT_OFFICE_SCHEDULE is forwarded, nothing else from env.
+  itBuilt('forwards a valid AGENT_OFFICE_SCHEDULE marker, drops an invalid one', async () => {
+    const rec = await startRecordingServer();
+    writeServerJson(rec.port, 'test-token');
+    const event = JSON.stringify({ session_id: 'abc', hook_event_name: 'Stop' });
+    await runHookScript(event, { AGENT_OFFICE_SCHEDULE: 'nightly review_1.0' });
+    await runHookScript(event, { AGENT_OFFICE_SCHEDULE: 'x; rm -rf ~' });
+    await runHookScript(event, { AGENT_OFFICE_SCHEDULE: 'a'.repeat(61) });
+    await runHookScript(event, { AGENT_OFFICE_SCHEDULE: '' });
+    rec.close();
+    const bodies = rec.received.map((b) => JSON.parse(b) as Record<string, unknown>);
+    expect(bodies.map((b) => b.agent_office_schedule)).toEqual([
+      'nightly review_1.0',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(Object.keys(bodies[0]).sort()).toEqual([
+      'agent_office_schedule',
+      'hook_event_name',
+      'session_id',
+    ]);
+  });
+
   // 2. Script exits 0 on missing server.json
   itBuilt('exits 0 when server.json is missing', async () => {
     // Don't write server.json

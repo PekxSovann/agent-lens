@@ -49,6 +49,7 @@ import {
   hookProviderById,
   hookProviders,
 } from './providers/index.js';
+import { Schedules } from './schedules.js';
 import { PixelAgentsServer } from './server.js';
 import {
   defaultPtyHostSocket,
@@ -363,6 +364,7 @@ async function main(): Promise<void> {
     );
     setChallengeListener(challenges);
     const debates = new Debates(store, claudeProvider);
+    const schedules = new Schedules(store);
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
@@ -378,6 +380,8 @@ async function main(): Promise<void> {
 
     // Wire hook events: HTTP POST -> runtime -> hookEventHandler -> agents
     server.onHookEvent((providerId, event) => {
+      // First: a scheduled run's agent is tagged before the event creates it.
+      schedules.noteHookEvent(event);
       runtime.handleHookEvent(providerId, event);
     });
 
@@ -470,6 +474,7 @@ async function main(): Promise<void> {
       officeTeams,
       endedAgents,
       debates,
+      schedules,
       challenges,
       packageRoot,
       allowedHosts: args.allowedHosts,
@@ -587,6 +592,7 @@ async function main(): Promise<void> {
       setChallengeListener(null);
       challenges.dispose();
       debates.dispose();
+      schedules.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
       // every terminal is gone, and the next server starts with no agents.

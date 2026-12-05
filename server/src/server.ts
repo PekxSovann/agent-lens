@@ -22,6 +22,7 @@ import type { Debates } from './debates.js';
 import type { EndedAgents } from './endedAgents.js';
 import { createHttpServer } from './httpServer.js';
 import type { OfficeTeams } from './officeTeams.js';
+import type { Schedules } from './schedules.js';
 import type { ServerConfig, StandaloneAccess } from './serverConfig.js';
 import { isServerConfig, isServerTarget, sameStandaloneAccess } from './serverConfig.js';
 import { loadOrCreateStandaloneToken } from './serverToken.js';
@@ -80,6 +81,7 @@ export class PixelAgentsServer {
     officeTeams?: OfficeTeams;
     endedAgents?: EndedAgents;
     debates?: Debates;
+    schedules?: Schedules;
     challenges?: Challenges;
     /** Package root holding dist/hooks/ (standalone; see HttpServerOptions). */
     packageRoot?: string;
@@ -162,6 +164,7 @@ export class PixelAgentsServer {
       officeTeams: options?.officeTeams,
       endedAgents: options?.endedAgents,
       debates: options?.debates,
+      schedules: options?.schedules,
       challenges: options?.challenges,
       packageRoot: options?.packageRoot,
       allowedHosts: standalone?.allowedHosts,

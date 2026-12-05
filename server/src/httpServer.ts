@@ -28,6 +28,7 @@ import type { EndedAgents } from './endedAgents.js';
 import type { OfficeTeams } from './officeTeams.js';
 import { hookProviderById } from './providers/index.js';
 import { CONTROL_BROADCAST_TYPES, MAX_REPLY_BODY, Replies } from './replies.js';
+import type { Schedules } from './schedules.js';
 import { registerTerminalRoutes } from './terminal/terminalRoutes.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import type { AgentState } from './types.js';
@@ -77,6 +78,7 @@ export interface HttpServerOptions {
   /** Recently ended agents (standalone): the Needs-you board's Ended section. */
   endedAgents?: EndedAgents;
   debates?: Debates;
+  schedules?: Schedules;
   /** Handoffs, review verdicts and rounds (standalone): replayed on connect. */
   challenges?: Challenges;
   /** The package root holding dist/hooks/ (standalone), from which the Usage
@@ -362,6 +364,7 @@ function registerWebSocketRoute(
           officeTeams: options.officeTeams,
           endedAgents: options.endedAgents,
           debates: options.debates,
+          schedules: options.schedules,
           challenges: options.challenges,
           replies,
         });

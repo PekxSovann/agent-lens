@@ -7,6 +7,7 @@ import type {
   EndedAgent,
   HooksConsentRequest,
   ReplyPending,
+  ScheduleList,
   TokenCounts,
 } from '../../../core/src/messages.js';
 import { handleCastMessage } from '../characters/castMessages.js';
@@ -127,6 +128,8 @@ interface ExtensionMessageState {
   reviewRounds: Record<number, Record<string, number>>;
   /** Debates running now, one per lead (debateState), for the board's Debate lines. */
   debates: Debate[];
+  /** Scheduled agents found locally (tokened offices only; null: not sent). */
+  schedules: ScheduleList | null;
   /** Failed tool calls by badgeKey, until that agent's next tool or turn end. */
   toolErrors: ToolErrors;
   /** Answer cards waiting on the owner (--allow-control, tokened offices only). */
@@ -236,6 +239,7 @@ export function useExtensionMessages(
   const [reviewStamps, setReviewStamps] = useState<Record<string, ReviewStamp>>({});
   const [reviewRounds, setReviewRounds] = useState<Record<number, Record<string, number>>>({});
   const [debates, setDebates] = useState<Debate[]>([]);
+  const [schedules, setSchedules] = useState<ScheduleList | null>(null);
   const [toolErrors, setToolErrors] = useState<ToolErrors>({});
   const [replyCards, setReplyCards] = useState<ReplyPending[]>([]);
   const [permissionBubbles, setPermissionBubbles] = useState<Record<number, true>>({});
@@ -569,6 +573,13 @@ export function useExtensionMessages(
         setReplyCards((prev) => upsertCard(prev, msg as ReplyPending));
       } else if (msg.type === 'replyResolved') {
         setReplyCards((prev) => prev.filter((c) => c.id !== msg.id));
+      } else if (msg.type === 'schedules') {
+        const list = msg as ScheduleList;
+        setSchedules(list);
+        os.setScheduled(
+          list.runs,
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+        );
       } else if (msg.type === 'debateState') {
         const state = msg as DebateState;
         setDebates(state.debates);
@@ -1104,6 +1115,7 @@ export function useExtensionMessages(
     reviewStamps,
     reviewRounds,
     debates,
+    schedules,
     toolErrors,
     replyCards,
     agentSeenActivity,

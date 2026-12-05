@@ -210,8 +210,38 @@ export class OfficeState {
     }
   }
 
-  /** The team's Area labels for character `id` (a sub-agent: its own badge's), if any. */
+  /** Agents running as a scheduled job → the job's name (`schedules` runs). */
+  readonly scheduled = new Map<number, string>();
+
+  /** The layout's "Scheduler" Area label (any case), if it has one. */
+  private schedulerArea(): string | undefined {
+    return this.layout.areas?.find((a) => a.label.toLowerCase() === 'scheduler')?.label;
+  }
+
+  /**
+   * Agents `runs` are scheduled runs: each seated one not yet in the "Scheduler" Area
+   * walks to a free seat there (`jump`: no walk, reduced motion). They keep it: a
+   * scheduled run is a session of its own, with no other seat to go back to.
+   */
+  setScheduled(runs: ReadonlyArray<{ agentId: number; name: string }>, jump: boolean): void {
+    this.scheduled.clear();
+    for (const r of runs) this.scheduled.set(r.agentId, r.name);
+    const label = this.schedulerArea();
+    if (!label) return;
+    for (const id of this.scheduled.keys()) {
+      const ch = this.characters.get(id);
+      if (!ch || !takesSeat(ch) || this.debateHomes.has(id)) continue;
+      if (ch.seatId && this.seatZone(ch.seatId) === label) continue;
+      const seatId = this.freeSeatInAreas([label]);
+      if (seatId) this.moveToSeat(id, seatId, jump);
+    }
+  }
+
+  /** The Areas character `id` prefers: the Scheduler room for a scheduled run, else its
+   *  team's (a sub-agent: its own badge's), if any. */
   private teamAreas(id: number): string[] | undefined {
+    const scheduler = this.scheduled.has(id) ? this.schedulerArea() : undefined;
+    if (scheduler) return [scheduler];
     const sub = this.subagentMeta.get(id);
     const key = sub ? badgeKey(sub.parentAgentId, sub.parentToolId) : badgeKey(id);
     return this.badges.get(key)?.team?.areas;

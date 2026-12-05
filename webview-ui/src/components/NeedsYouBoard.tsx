@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { ReplyPending } from '../../../core/src/messages.js';
+import type { ReplyPending, ScheduleList } from '../../../core/src/messages.js';
 import { STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
 import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
 import {
@@ -12,6 +12,8 @@ import {
   debateText,
   formatSince,
   formatTokens,
+  nextRunText,
+  SCHEDULE_SOURCE,
   tokensLabel,
   totalTokens,
 } from './board.js';
@@ -41,6 +43,8 @@ interface NeedsYouBoardProps {
   onReplyAction?: (action: ReplyCardAction) => void;
   /** One Debate line per running debate (debateLines). */
   debates?: DebateLine[];
+  /** Scheduled agents found locally: only a tokened office gets them (null: none sent). */
+  schedules?: ScheduleList | null;
 }
 
 const SECTION_TEXT: Record<BoardBucket, string> = {
@@ -67,6 +71,7 @@ export function NeedsYouBoard({
   replyCards = [],
   onReplyAction,
   debates = [],
+  schedules = null,
 }: NeedsYouBoardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -105,6 +110,10 @@ export function NeedsYouBoard({
     panelRef.current?.focus();
   };
   const ended = sections.ended.filter((r) => !cleared.has(r.key));
+  const liveRow = (id: number) =>
+    Object.values(sections)
+      .flat()
+      .find((r) => !r.child && r.id === id && r.bucket !== 'ended' && r.selectable);
 
   const close = () => {
     onOpenChange(false);
@@ -256,6 +265,57 @@ export function NeedsYouBoard({
               </div>
             );
           })}
+          {schedules && (
+            <div data-testid="board-section-scheduled">
+              <h2 className="text-base m-0 text-text">
+                <span aria-hidden="true" className="inline-block w-16">
+                  ⏰
+                </span>
+                Scheduled ({schedules.items.length})
+              </h2>
+              {schedules.items.length === 0 ? (
+                <p className="text-sm text-text-muted m-0 pl-16">
+                  No scheduled agents found on this computer
+                </p>
+              ) : (
+                <ul className="list-none m-0 p-0 flex flex-col gap-2 text-sm">
+                  {schedules.items.map((item) => {
+                    const source = SCHEDULE_SOURCE[item.source];
+                    const row = item.running === undefined ? undefined : liveRow(item.running);
+                    return (
+                      <li key={item.id} className="px-6 py-2 border-2 border-border">
+                        <div className="flex items-center justify-between gap-8">
+                          <span>
+                            <span aria-hidden="true">{source.icon} </span>
+                            {item.name}
+                            <span className="text-text-muted"> · {source.word}</span>
+                          </span>
+                          {row && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => onSelect(row)}
+                              title={`Go to ${row.label}`}
+                              aria-label={`Go to ${item.name}, running now`}
+                            >
+                              <span aria-hidden="true">▶ </span>running now
+                            </Button>
+                          )}
+                        </div>
+                        <div className="text-text-muted">{nextRunText(item, now)}</div>
+                        {item.detail && <div className="text-text-muted">{item.detail}</div>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {schedules.notes.map((note) => (
+                <p key={note} className="text-sm text-text-muted m-0 pl-16">
+                  {note}
+                </p>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </>

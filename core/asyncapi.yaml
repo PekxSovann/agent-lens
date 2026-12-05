@@ -108,6 +108,8 @@ components:
         - $ref: '#/components/schemas/ReviewRounds'
         # Debate room: agents challenging each other right now
         - $ref: '#/components/schemas/DebateState'
+        # Scheduler room: scheduled agents found on this computer (tokened sockets only)
+        - $ref: '#/components/schemas/ScheduleList'
         - $ref: '#/components/schemas/TeamSetup'
         # Failed tool calls (PostToolUseFailure)
         - $ref: '#/components/schemas/AgentToolError'
@@ -1866,6 +1868,74 @@ components:
         id:
           type: integer
         parentToolId:
+          type: string
+
+    ScheduleList:
+      description: |
+        Scheduled Claude Code agents found on this computer (Claude desktop
+        scheduled tasks, /loop tasks saved in a project, crontab lines and
+        launchd agents running `claude`) and when each runs next. Cloud
+        routines are not visible locally (a note says so). Names and command
+        summaries are the owner's data: sent to tokened sockets only, never
+        to --public-view viewers. Redacted, resent on connect, rescanned
+        every 60 s.
+      type: object
+      additionalProperties: false
+      required: [type, items, runs, notes]
+      properties:
+        type:
+          const: schedules
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleItem'
+        runs:
+          description: Agents running now as a scheduled run (AGENT_OFFICE_SCHEDULE marker).
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledRun'
+        notes:
+          type: array
+          items:
+            type: string
+
+    ScheduleItem:
+      description: |
+        One scheduled job. `detail`: a redacted summary of at most 60
+        characters (command, description or prompt). `nextRunAt` (ms epoch)
+        when it is known, else `nextRunNote` says why. `running`: the agent
+        running as this job now.
+      type: object
+      additionalProperties: false
+      required: [id, source, name]
+      properties:
+        id:
+          type: string
+        source:
+          $ref: '#/components/schemas/ScheduleSource'
+        name:
+          type: string
+        detail:
+          type: string
+        nextRunAt:
+          type: integer
+        nextRunNote:
+          type: string
+        running:
+          type: integer
+
+    ScheduleSource:
+      type: string
+      enum: [desktop, loop, cron, launchd]
+
+    ScheduledRun:
+      type: object
+      additionalProperties: false
+      required: [agentId, name]
+      properties:
+        agentId:
+          type: integer
+        name:
           type: string
 
     EndedAgents:

@@ -3,6 +3,7 @@ import * as http from 'http';
 import { isDeepStrictEqual } from 'util';
 
 import { HOOK_API_PREFIX } from '../../../../constants.js';
+import { SCHEDULE_ENV, SCHEDULE_MARKER_FIELD, scheduleMarker } from '../../../../scheduleMarker.js';
 import type { ServerTarget } from '../../../../serverConfig.js';
 import { liveServers, postToServer } from './serverRegistry.js';
 
@@ -206,6 +207,9 @@ async function main(): Promise<void> {
     if (withDebugLog?.debugLog) debugLogPath = withDebugLog.debugLog;
   }
 
+  // Scheduled run (opt-in): only this one validated env value is forwarded.
+  const schedule = scheduleMarker(process.env[SCHEDULE_ENV]);
+  if (schedule) data[SCHEDULE_MARKER_FIELD] = schedule;
   const body = JSON.stringify(data);
   // Answer cards: only servers that opted in with --allow-control (their registry entry).
   const kind = process.argv.includes(REPLIES_FLAG) ? replyKind(data) : null;

@@ -244,9 +244,15 @@ export function ToolOverlay({
         const rounds = isSub ? [] : roundsFor(id, reviewRounds);
         const tokens = agentTokens?.[ownKey];
         const toolError = toolErrors?.[ownKey];
+        const job = isSub ? undefined : officeState.scheduled.get(id);
         // At the feet, always shown: the role badge (role text + office team name on the
         // team's colour, never the colour alone), then a review stamp and round chips.
-        const badgeNode = (look || shownStamp || rounds.length > 0 || tokens || toolError) && (
+        const badgeNode = (look ||
+          job ||
+          shownStamp ||
+          rounds.length > 0 ||
+          tokens ||
+          toolError) && (
           <div
             className="absolute -translate-x-1/2 pointer-events-none flex flex-col items-center gap-2 leading-none whitespace-nowrap"
             style={{
@@ -272,6 +278,23 @@ export function ToolOverlay({
                 title={look.label}
               >
                 {look.teamName ? `${look.role} · ${look.teamName}` : look.role}
+              </div>
+            )}
+            {job && (
+              // A scheduled run: clock + words, never the colour alone.
+              <div
+                className="px-3 pb-2"
+                style={{
+                  background: ROUND_CHIP_FILL,
+                  color: STAMP_TEXT,
+                  border: `2px solid ${BADGE_OUTLINE_COLOR}`,
+                }}
+                title={`Scheduled run: ${job}`}
+                data-testid="scheduled-badge"
+                data-agent-id={id}
+              >
+                <span aria-hidden="true">⏰ </span>
+                SCHEDULED · {job}
               </div>
             )}
             {shownStamp && (

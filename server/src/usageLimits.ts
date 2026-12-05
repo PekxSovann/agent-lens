@@ -34,6 +34,8 @@ interface StoredUsage extends ReportedUsage {
 export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   'usageLimits',
   'usageBridgeStatus',
+  // The Scheduler room's list: job names and command summaries (schedules.ts).
+  'schedules',
 ]);
 
 let cache: Record<string, StoredUsage> | null = null;

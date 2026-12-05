@@ -120,6 +120,7 @@ function App() {
     reviewStamps,
     reviewRounds,
     debates,
+    schedules,
     toolErrors,
     replyCards,
     agentSeenActivity,
@@ -712,6 +713,7 @@ function App() {
                   replyCards={replyCards}
                   onReplyAction={controlAllowed ? handleReplyAction : undefined}
                   debates={boardDebates}
+                  schedules={schedules}
                   mobile
                 />
               </div>
@@ -733,6 +735,7 @@ function App() {
                 replyCards={replyCards}
                 onReplyAction={controlAllowed ? handleReplyAction : undefined}
                 debates={boardDebates}
+                schedules={schedules}
               />
             </ZoomControls>
           )}

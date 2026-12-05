@@ -49,6 +49,7 @@ import { hooksConsentRequest } from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage, recordCharacterUse } from './recentCharacters.js';
 import type { Replies } from './replies.js';
+import type { Schedules } from './schedules.js';
 import { launchStandaloneAgent } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { applyUsageBridgeChoice, usageSnapshotMessages } from './usageLimits.js';
@@ -113,6 +114,8 @@ export interface ClientMessageContext {
   /** Recently ended agents (standalone). Absent = no Ended section. */
   endedAgents?: EndedAgents;
   debates?: Debates;
+  /** Scheduled agents found locally (standalone). Privileged clients only. */
+  schedules?: Schedules;
   /** Review verdicts and rounds (standalone). Absent = no stamps or round chips. */
   challenges?: Challenges;
   /** Answer cards (standalone with --allow-control only). Absent = none. */
@@ -887,6 +890,11 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   if (ctx.endedAgents) send(redactDeep(ctx.endedAgents.message()));
   for (const m of ctx.challenges?.messages() ?? []) send(redactDeep({ ...m }));
   if (ctx.debates) send(redactDeep({ ...ctx.debates.message() }));
+  // The owner's schedule list: tokened clients only; a fresh scan follows (on demand).
+  if (ctx.schedules && ctx.privileged) {
+    send(redactDeep({ ...ctx.schedules.message() }));
+    void ctx.schedules.rescan();
+  }
 
   // 9. Re-announce live terminals AFTER existingAgents, so a browser that
   // reloaded (or a second tab) rebuilds its drawer tabs. The PTY outlives the
