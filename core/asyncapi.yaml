@@ -100,6 +100,8 @@ components:
         - $ref: '#/components/schemas/AgentTeamInfo'
         # Office teams + roles (agentoffice.config.json)
         - $ref: '#/components/schemas/AgentBadge'
+        # Needs-you board: agents that ended recently
+        - $ref: '#/components/schemas/EndedAgents'
         - $ref: '#/components/schemas/TeamSetup'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
@@ -1566,6 +1568,59 @@ components:
           $ref: '#/components/schemas/AgentRole'
         team:
           $ref: '#/components/schemas/OfficeTeam'
+
+    EndedAgents:
+      description: |
+        The agents that ended recently (in memory only: at most 50, none older
+        than 24 h), newest last, for the Needs-you board's Ended section. Sent
+        on connect and whenever the list changes. An agent whose session ended
+        but whose character stays (a launched agent) is listed too, until it
+        becomes active again.
+      type: object
+      additionalProperties: false
+      required: [type, entries]
+      properties:
+        type:
+          const: endedAgents
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndedAgent'
+
+    EndedAgent:
+      description: One ended agent, with what the office knew of it then.
+      type: object
+      additionalProperties: false
+      required: [id, reason, endedAt]
+      properties:
+        id:
+          type: integer
+        agentName:
+          type: string
+          description: A teammate's name (absent for a session's own agent).
+        directoryName:
+          type: string
+        role:
+          $ref: '#/components/schemas/AgentRole'
+        teamName:
+          type: string
+          description: The office team of its badge, if it had one.
+        leadAgentId:
+          type: integer
+        reason:
+          $ref: '#/components/schemas/AgentEndReason'
+        endedAt:
+          type: integer
+          description: Milliseconds since the epoch.
+
+    AgentEndReason:
+      description: |
+        Why an agent ended: its session ended (exit, logout), it was closed
+        (by the owner, its lead or its terminal), it went stale (its
+        transcript disappeared), it left its team (team config or a team
+        switch), or it finished (a background teammate's task completed).
+      type: string
+      enum: [session-end, closed, stale, left-team, finished]
 
     TeamSetup:
       description: |

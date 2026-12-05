@@ -22,6 +22,7 @@ import {
   WS_REASON_TOKEN_REQUIRED,
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
+import type { EndedAgents } from './endedAgents.js';
 import type { OfficeTeams } from './officeTeams.js';
 import { hookProviderById } from './providers/index.js';
 import { registerTerminalRoutes } from './terminal/terminalRoutes.js';
@@ -70,6 +71,8 @@ export interface HttpServerOptions {
   ptyManager?: TerminalSessions;
   /** Office teams + role badges (standalone): agentoffice.config.json per Directory. */
   officeTeams?: OfficeTeams;
+  /** Recently ended agents (standalone): the Needs-you board's Ended section. */
+  endedAgents?: EndedAgents;
   /** The package root holding dist/hooks/ (standalone), from which the Usage
    *  Bars toggle installs the status line bridge script. */
   packageRoot?: string;
@@ -316,6 +319,7 @@ function registerWebSocketRoute(
           allowControl: options.embedded || options.allowControl === true,
           ptyManager: options.ptyManager,
           officeTeams: options.officeTeams,
+          endedAgents: options.endedAgents,
         });
       } catch {
         // Malformed JSON, ignore

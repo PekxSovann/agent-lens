@@ -27,6 +27,7 @@ import type * as vscode from 'vscode';
 
 const debug = process.env.PIXEL_AGENTS_DEBUG !== '0';
 
+import type { AgentEndReason } from '../../core/src/messages.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import type { TeamProvider } from '../../core/src/teamProvider.js';
 import type { ITerminalAdapter } from '../../core/src/terminalAdapter.js';
@@ -81,7 +82,7 @@ export function setTerminalAdapter(adapter: ITerminalAdapter): void {
 /** Agent removal callback. Injected by PixelAgentsViewProvider to avoid a
  *  server/src/ → src/ back-import on agentManager.ts. The ViewProvider closure
  *  captures the store and timer Maps, so only the agent ID is needed. */
-let agentRemovalCallback: ((id: number) => void) | null = null;
+let agentRemovalCallback: ((id: number, reason: AgentEndReason) => void) | null = null;
 
 /** Register the agent removal callback. Called by PixelAgentsViewProvider. */
 export function setAgentRemovalCallback(cb: typeof agentRemovalCallback): void {
@@ -476,7 +477,7 @@ export function scanForNewJsonlFiles(
     if (agent.isExternal) continue;
     if (agent.terminalRef && agent.terminalRef.exitStatus !== undefined) {
       console.log(`[Pixel Agents] Watcher: Agent ${id} - terminal closed, cleaning up orphan`);
-      agentRemovalCallback?.(id);
+      agentRemovalCallback?.(id, 'closed');
     }
   }
 }
@@ -684,6 +685,7 @@ export function scanForTeammateFiles(
       existingTeammate.lastDataAt = Date.now();
       existingTeammate.linesProcessed = 0;
       existingTeammate.isWaiting = false;
+      existingTeammate.awaitingInput = false;
       existingTeammate.teamUsesTmux = parentAgent?.teamUsesTmux;
       if (ownSessionId && existingTeammate.sessionId !== ownSessionId) {
         existingTeammate.sessionId = ownSessionId;
@@ -1536,7 +1538,7 @@ export function startStaleExternalAgentCheck(
         knownJsonlFiles.delete(agent.jsonlFile);
       }
       console.log(`[Pixel Agents] Watcher: Agent ${id} - removing stale external agent`);
-      agentRemovalCallback?.(id);
+      agentRemovalCallback?.(id, 'stale');
     }
   }, EXTERNAL_STALE_CHECK_INTERVAL_MS);
 }

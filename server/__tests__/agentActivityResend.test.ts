@@ -325,4 +325,17 @@ describe('resendAgentActivity', () => {
     expect(sent[0]).toMatchObject({ type: 'agentToolStart', id: 1 });
     expect(sent[1]).toMatchObject({ type: 'agentStatus', id: 2, status: 'waiting' });
   });
+
+  it('resends awaitingInput with a waiting status, and only when set', () => {
+    const store = new AgentStateStore();
+    store.set(1, createTestAgent({ id: 1, isWaiting: true, awaitingInput: true }));
+    store.set(2, createTestAgent({ id: 2, isWaiting: true }));
+    const sent: Array<Record<string, unknown>> = [];
+    resendAgentActivity((msg) => sent.push(msg), store);
+
+    expect(sent).toEqual([
+      { type: 'agentStatus', id: 1, status: 'waiting', awaitingInput: true },
+      { type: 'agentStatus', id: 2, status: 'waiting', awaitingInput: undefined },
+    ]);
+  });
 });

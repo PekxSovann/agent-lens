@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import {
   ZOOM_LEVEL_FADE_DELAY_MS,
@@ -16,6 +16,8 @@ interface ZoomControlsProps {
   onZoomChange: (zoom: number) => void;
   /** The conversation sidebar's toggle, above the zoom buttons (only where there is a sidebar). */
   sidebar?: { open: boolean; onToggle: () => void };
+  /** Drawn under the zoom buttons, in the same column (the Needs-you board). */
+  children?: ReactNode;
 }
 
 /**
@@ -87,7 +89,7 @@ export function MobileZoomLevel({ zoom }: { zoom: number }) {
   );
 }
 
-export function ZoomControls({ zoom, onZoomChange, sidebar }: ZoomControlsProps) {
+export function ZoomControls({ zoom, onZoomChange, sidebar, children }: ZoomControlsProps) {
   const flash = useZoomFlash(zoom);
   const [hovered, setHovered] = useState(false);
   // Bumped per toggle: remounts the icon so its pop plays (never on first paint).
@@ -149,6 +151,7 @@ export function ZoomControls({ zoom, onZoomChange, sidebar }: ZoomControlsProps)
             className="left-full top-1/2 -translate-y-1/2 ml-12"
           />
         </div>
+        {children}
       </div>
     </>
   );

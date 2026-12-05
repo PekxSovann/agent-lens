@@ -3,6 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { toMajorMinor } from './changelogData.js';
 import { CharactersView } from './characters/ui/CharactersView.js';
 import { AgentCardBar } from './components/AgentCardBar.js';
+import {
+  agentLabel,
+  badgeText,
+  type BoardRow,
+  buildBoard,
+  type SinceEntry,
+  trackSince,
+} from './components/board.js';
 import { BottomToolbar } from './components/BottomToolbar.js';
 import { ChangelogModal } from './components/ChangelogModal.js';
 import { ConnectionIndicator } from './components/ConnectionIndicator.js';
@@ -12,6 +20,7 @@ import { EditActionBar } from './components/EditActionBar.js';
 import { IntroBubble } from './components/IntroBubble.js';
 import { LoadingScene } from './components/LoadingScene.js';
 import { MigrationNotice } from './components/MigrationNotice.js';
+import { NeedsYouBoard } from './components/NeedsYouBoard.js';
 import { SettingsModal } from './components/SettingsModal.js';
 import { TeamsModal } from './components/TeamsModal.js';
 import { TerminalDrawer } from './components/TerminalDrawer.js';
@@ -40,6 +49,7 @@ import { MobileShell } from './mobile/MobileShell.js';
 import { useMobileMenu } from './mobile/useMobileMenu.js';
 import { useMobileShell } from './mobile/useMobileShell.js';
 import { MusicPlayer } from './music/MusicPlayer.js';
+import { badgeKey } from './office/badge.js';
 import { OfficeCanvas } from './office/components/OfficeCanvas.js';
 import { ToolOverlay } from './office/components/ToolOverlay.js';
 import { EditorState } from './office/editor/editorState.js';
@@ -97,6 +107,9 @@ function App() {
     selectedAgent,
     agentTools,
     agentStatuses,
+    agentAwaitingInput,
+    permissionBubbles,
+    endedAgents,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,
@@ -421,6 +434,58 @@ function App() {
     [terminalAgentIds, selectTerminal],
   );
 
+  // The Needs-you board: rebuilt every render from message state (badges and
+  // names come from the office state, set by the same messages).
+  const [isBoardOpen, setIsBoardOpen] = useState(false);
+  // When each row entered its section, kept on every rebuild, board open or not.
+  const [boardEntered] = useState(() => new Map<string, SinceEntry>());
+  const boardOffice = getOfficeState();
+  const boardBadge = (key: string) => {
+    const b = boardOffice.badges.get(key);
+    return b && badgeText(b.role, b.team?.name);
+  };
+  const boardSections = buildBoard(
+    agents.map((id) => {
+      const ch = boardOffice.characters.get(id);
+      return {
+        id,
+        label: agentLabel(id, ch?.agentName, ch?.directoryName),
+        badge: boardBadge(badgeKey(id)),
+        tools: agentTools[id],
+        status: agentStatuses[id],
+        seenActivity: agentSeenActivity[id] === true,
+        awaitingInput: agentAwaitingInput[id] === true,
+        permissionBubble: permissionBubbles[id] === true,
+      };
+    }),
+    subagentCharacters.map((sub) => ({
+      id: sub.id,
+      parentAgentId: sub.parentAgentId,
+      parentToolId: sub.parentToolId,
+      label: sub.label || 'Sub-agent',
+      badge: boardBadge(badgeKey(sub.parentAgentId, sub.parentToolId)),
+      permission: permissionBubbles[sub.id] === true,
+      activeStatus: subagentTools[sub.parentAgentId]?.[sub.parentToolId]
+        ?.filter((t) => !t.done)
+        .at(-1)?.status,
+    })),
+    endedAgents,
+  );
+  trackSince(boardEntered, boardSections, Date.now);
+  // A board row selects its character; an agent's row does what its card does
+  // (its terminal pane only where control gave it one).
+  const handleBoardSelect = useCallback(
+    (row: BoardRow) => {
+      // The phone: select only, and shut the board so the office shows.
+      if (isMobile) {
+        getOfficeState().selectAndFollow(row.id);
+        setIsBoardOpen(false);
+      } else if (row.id > 0) handleCardSelect(row.id);
+      else getOfficeState().selectAndFollow(row.id);
+    },
+    [handleCardSelect, isMobile],
+  );
+
   // A running conversation pressed in the desktop sidebar: its agent, as its
   // card would show it (its terminal pane, or focus without one). The phone's
   // menu takes mobileShell.openAgent.
@@ -569,13 +634,35 @@ function App() {
           {/* Mobile: pinch replaces the zoom buttons, and the toolbar's
                 jobs move to the card bar (+) and the floating Settings button. */}
           {isMobile ? (
-            <MobileZoomLevel zoom={editor.zoom} />
+            <>
+              <MobileZoomLevel zoom={editor.zoom} />
+              {/* Under the menu button's spot (also for read-only viewers, who have none). */}
+              <div
+                className="absolute left-8 z-20 flex flex-col items-start gap-4"
+                style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}
+              >
+                <NeedsYouBoard
+                  sections={boardSections}
+                  open={isBoardOpen}
+                  onOpenChange={setIsBoardOpen}
+                  onSelect={handleBoardSelect}
+                  mobile
+                />
+              </div>
+            </>
           ) : (
             <ZoomControls
               zoom={editor.zoom}
               onZoomChange={editor.handleZoomChange}
               sidebar={hasSidebar ? { open: sidebar.open, onToggle: sidebar.toggle } : undefined}
-            />
+            >
+              <NeedsYouBoard
+                sections={boardSections}
+                open={isBoardOpen}
+                onOpenChange={setIsBoardOpen}
+                onSelect={handleBoardSelect}
+              />
+            </ZoomControls>
           )}
 
           {/* The provider's plan usage, top-left (Settings → Usage Bars). */}

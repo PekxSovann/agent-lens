@@ -34,6 +34,7 @@ import {
   TERMINAL_DISABLED_BY_FLAG_REASON,
   WILDCARD_HOSTNAMES,
 } from './constants.js';
+import { EndedAgents } from './endedAgents.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { OfficeTeams } from './officeTeams.js';
@@ -345,6 +346,7 @@ async function main(): Promise<void> {
     const runtime = new AgentRuntime(store, claudeProvider);
     // Before any agent appears (reattach below) or socket connects: badges precede agentCreated.
     const officeTeams = new OfficeTeams(store, () => [hostDirectory()], claudeProvider);
+    const endedAgents = new EndedAgents(store);
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
@@ -450,6 +452,7 @@ async function main(): Promise<void> {
       onReloadAssets,
       ptyManager,
       officeTeams,
+      endedAgents,
       packageRoot,
       allowedHosts: args.allowedHosts,
       rotateToken: args.rotateToken,
@@ -559,6 +562,7 @@ async function main(): Promise<void> {
       await ptyManager.shutdown();
       characterProfilesWatcher.dispose();
       officeTeams.dispose();
+      endedAgents.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
       // every terminal is gone, and the next server starts with no agents.

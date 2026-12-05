@@ -1,0 +1,196 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { BOARD_SECTIONS, type BoardBucket, type BoardRow, formatSince } from './board.js';
+import { Button } from './ui/Button.js';
+import { PixelIcon } from './ui/PixelIcon.js';
+
+/** How often the "time since" texts refresh. */
+const SINCE_TICK_MS = 30_000;
+
+interface NeedsYouBoardProps {
+  sections: Record<BoardBucket, BoardRow[]>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** A row pressed: select its character (and what a card click does). */
+  onSelect: (row: BoardRow) => void;
+  /** Phone layout: the panel opens below the buttons, across the screen. */
+  mobile?: boolean;
+}
+
+const SECTION_TEXT: Record<BoardBucket, string> = {
+  needsYou: 'text-status-permission',
+  working: 'text-status-active',
+  done: 'text-text',
+  ended: 'text-text-muted',
+};
+
+/**
+ * The "Needs you" sign (shown while someone waits on the owner), the Board toggle, and
+ * the board itself: every agent in Needs you / Working / Done / Ended. Read-only: a row
+ * only selects its character. Each section has an icon and a title, never colour alone.
+ */
+export function NeedsYouBoard({
+  sections,
+  open,
+  onOpenChange,
+  onSelect,
+  mobile = false,
+}: NeedsYouBoardProps) {
+  const [now, setNow] = useState(() => Date.now());
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), SINCE_TICK_MS);
+    return () => clearInterval(t);
+  }, []);
+
+  // Opened: focus moves into the panel, so Escape (and Tab) work from there at once.
+  useEffect(() => {
+    if (open) panelRef.current?.focus();
+  }, [open]);
+
+  const sinceOf = (row: BoardRow): number => row.since ?? now;
+
+  const needing = sections.needsYou.filter((r) => !r.child);
+  const n = needing.length;
+  const announce = n === 0 ? '' : `${n} ${n === 1 ? 'agent needs' : 'agents need'} you`;
+  const ended = sections.ended.filter((r) => !cleared.has(r.key));
+
+  const close = () => {
+    onOpenChange(false);
+    toggleRef.current?.focus();
+  };
+  const onEscape = (e: { key: string; stopPropagation: () => void }) => {
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation();
+      close();
+    }
+  };
+
+  return (
+    <>
+      <span className="sr-only" aria-live="polite">
+        {announce}
+      </span>
+      <Button
+        ref={toggleRef}
+        size="sm"
+        variant={open ? 'active' : 'default'}
+        className="border-border! shadow-pixel mt-4 h-40"
+        aria-expanded={open}
+        aria-controls={open ? 'needs-you-board' : undefined}
+        onClick={() => onOpenChange(!open)}
+        onKeyDown={onEscape}
+        title={open ? 'Hide the board' : 'Show who needs you, who works, who is done'}
+      >
+        Board
+      </Button>
+      {n > 0 && (
+        <Button
+          size="sm"
+          className="border-status-permission! shadow-pixel h-40 whitespace-nowrap"
+          onClick={() => (open ? onSelect(needing[0]) : onOpenChange(true))}
+          title={open ? 'Go to the first agent waiting on you' : 'Open the board'}
+          data-testid="needs-you-sign"
+        >
+          <span className="inline-flex items-center gap-6">
+            <PixelIcon name="warning" />
+            {n} need{n === 1 ? 's' : ''} you
+          </span>
+        </Button>
+      )}
+      {open && (
+        <section
+          id="needs-you-board"
+          ref={panelRef}
+          tabIndex={-1}
+          aria-label="Agents board"
+          data-testid="needs-you-board"
+          className={`absolute max-h-[75vh] overflow-y-auto bg-bg-dark border-2 border-border shadow-pixel p-8 flex flex-col gap-8 focus-visible:outline-2 focus-visible:outline-accent-bright ${
+            mobile ? 'left-0 top-full mt-8 w-[calc(100vw-16px)]' : 'left-full top-0 ml-8 w-320'
+          }`}
+          onKeyDown={onEscape}
+        >
+          {BOARD_SECTIONS.map(({ bucket, title, icon }) => {
+            const rows = bucket === 'ended' ? ended : sections[bucket];
+            return (
+              <div key={bucket} data-testid={`board-section-${bucket}`}>
+                <div className="flex items-center justify-between gap-8">
+                  <h2 className={`text-base m-0 ${SECTION_TEXT[bucket]}`}>
+                    <span aria-hidden="true" className="inline-block w-16">
+                      {icon}
+                    </span>
+                    {title} ({rows.filter((r) => !r.child).length})
+                  </h2>
+                  {bucket === 'ended' && rows.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setCleared(new Set([...cleared, ...rows.map((r) => r.key)]))}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+                {rows.length === 0 ? (
+                  <p className="text-sm text-text-muted m-0 pl-16">Nobody</p>
+                ) : (
+                  <ul className="list-none m-0 p-0 flex flex-col gap-2">
+                    {rows.map((row) => (
+                      <li key={row.key} className={row.child ? 'pl-24' : ''}>
+                        <BoardRowView
+                          row={row}
+                          since={formatSince(sinceOf(row), now)}
+                          onSelect={onSelect}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </>
+  );
+}
+
+function BoardRowView({
+  row,
+  since,
+  onSelect,
+}: {
+  row: BoardRow;
+  since: string;
+  onSelect: (row: BoardRow) => void;
+}) {
+  const body = (
+    <>
+      <span className="flex items-center gap-6 min-w-0">
+        {row.child && <span aria-hidden="true">└</span>}
+        {row.badge && (
+          <span className="text-xs px-4 border-2 border-border shrink-0">{row.badge}</span>
+        )}
+        <span className="truncate">{row.label}</span>
+        <span className="ml-auto text-xs text-text-muted shrink-0">{since}</span>
+      </span>
+      <span className="block text-sm text-text-muted truncate">{row.detail}</span>
+    </>
+  );
+  const cls = 'w-full text-left px-6 py-2 border-2 border-transparent block';
+  if (!row.selectable) return <div className={cls}>{body}</div>;
+  return (
+    <button
+      type="button"
+      className={`${cls} cursor-pointer hover:bg-btn-hover focus-visible:outline-2 focus-visible:outline-accent-bright`}
+      onClick={() => onSelect(row)}
+      data-testid="board-row"
+      data-agent-id={row.id}
+    >
+      {body}
+    </button>
+  );
+}

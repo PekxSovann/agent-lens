@@ -36,6 +36,7 @@ import {
   listDirectories,
 } from './directories.js';
 import { collectDirectorySuggestions } from './directorySuggestions.js';
+import type { EndedAgents } from './endedAgents.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import type { OfficeTeams } from './officeTeams.js';
@@ -106,6 +107,8 @@ export interface ClientMessageContext {
   ptyManager?: TerminalSessions;
   /** Office teams + role badges (standalone). Absent = no badges, no Teams panel. */
   officeTeams?: OfficeTeams;
+  /** Recently ended agents (standalone). Absent = no Ended section. */
+  endedAgents?: EndedAgents;
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
@@ -848,6 +851,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // exist once the layout flush creates them. Without this a reconnecting
   // client shows bare characters until each agent takes another turn.
   resendAgentActivity(send, store);
+  if (ctx.endedAgents) send(redactDeep(ctx.endedAgents.message()));
 
   // 9. Re-announce live terminals AFTER existingAgents, so a browser that
   // reloaded (or a second tab) rebuilds its drawer tabs. The PTY outlives the

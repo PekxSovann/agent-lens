@@ -216,6 +216,31 @@ describe('HookEventHandler', () => {
     expect(msg?.awaitingInput).toBe(true);
   });
 
+  it('idle_prompt stores awaitingInput; the next tool clears it, a plain Stop never sets it', () => {
+    const agent = createTestAgent({ id: 1 });
+    agents.set(1, agent);
+    handler.registerAgent('sess-1', 1);
+
+    handler.handleEvent('claude', {
+      hook_event_name: 'Notification',
+      session_id: 'sess-1',
+      notification_type: 'idle_prompt',
+    });
+    expect(agent.awaitingInput).toBe(true);
+
+    handler.handleEvent('claude', {
+      hook_event_name: 'PreToolUse',
+      session_id: 'sess-1',
+      tool_name: 'Bash',
+      tool_input: { command: 'ls' },
+    });
+    expect(agent.awaitingInput).toBe(false);
+
+    handler.handleEvent('claude', { hook_event_name: 'Stop', session_id: 'sess-1' });
+    expect(agent.isWaiting).toBe(true);
+    expect(agent.awaitingInput).toBe(false);
+  });
+
   // ── Stop ────────────────────────────────────────────────────
 
   it('Stop marks agent waiting without awaitingInput (Done)', () => {

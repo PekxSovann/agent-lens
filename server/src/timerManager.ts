@@ -32,6 +32,7 @@ export function clearAgentActivity(
   }
 
   agent.isWaiting = false;
+  agent.awaitingInput = false;
   agent.turnActive = true;
   agent.permissionSent = false;
   cancelPermissionTimer(agentId, permissionTimers);
@@ -82,6 +83,7 @@ export function startWaitingTimer(
     const agent = agents.get(agentId);
     if (agent) {
       agent.isWaiting = true;
+      agent.awaitingInput = false;
       agent.turnActive = false;
     }
     agents.broadcast({

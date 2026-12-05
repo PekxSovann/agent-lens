@@ -22,6 +22,8 @@ export interface AgentState {
    *  the completion queue-operation), see BackgroundSpawns. */
   backgroundSpawns: BackgroundSpawns;
   isWaiting: boolean;
+  /** While waiting: Claude is idle waiting on the owner (idle_prompt), not just done. */
+  awaitingInput?: boolean;
   /** The office was last told this agent is active (agentStatus 'active', not
    *  yet 'waiting'), so a connecting client is told too: a turn between two
    *  tools has no live tool to say so. Unset for an agent with no turn seen. */

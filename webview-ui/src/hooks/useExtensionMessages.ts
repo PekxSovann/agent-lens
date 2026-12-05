@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Directory, HooksConsentRequest } from '../../../core/src/messages.js';
+import type { Directory, EndedAgent, HooksConsentRequest } from '../../../core/src/messages.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
@@ -97,6 +97,13 @@ interface ExtensionMessageState {
   selectedAgent: number | null;
   agentTools: Record<number, ToolActivity[]>;
   agentStatuses: Record<number, string>;
+  /** Agents idle waiting on the owner's reply (agentStatus waiting + awaitingInput). */
+  agentAwaitingInput: Record<number, boolean>;
+  /** Characters showing a permission bubble (agents and sub-agents): the office's
+   *  bubbles mirrored in React state, so the Needs-you board re-renders with them. */
+  permissionBubbles: Record<number, true>;
+  /** Recently ended agents (endedAgents), for the Needs-you board. */
+  endedAgents: EndedAgent[];
   /** Latch: true once an agent has had any activity (first tool or status). */
   agentSeenActivity: Record<number, boolean>;
   subagentTools: Record<number, Record<string, ToolActivity[]>>;
@@ -192,6 +199,9 @@ export function useExtensionMessages(
   const [selectedAgent, setSelectedAgent] = useState<number | null>(null);
   const [agentTools, setAgentTools] = useState<Record<number, ToolActivity[]>>({});
   const [agentStatuses, setAgentStatuses] = useState<Record<number, string>>({});
+  const [agentAwaitingInput, setAgentAwaitingInput] = useState<Record<number, boolean>>({});
+  const [endedAgents, setEndedAgents] = useState<EndedAgent[]>([]);
+  const [permissionBubbles, setPermissionBubbles] = useState<Record<number, true>>({});
   const [agentSeenActivity, setAgentSeenActivity] = useState<Record<number, boolean>>({});
   const markSeenActivity = (id: number) =>
     setAgentSeenActivity((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -285,6 +295,16 @@ export function useExtensionMessages(
       setAgentDirectoryNames((prev) => (prev.includes(name) ? prev : [...prev, name]));
     };
 
+    // Every permission bubble goes through these two, so the board sees it.
+    const showPermission = (os: OfficeState, id: number) => {
+      os.showPermissionBubble(id);
+      setPermissionBubbles((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+    };
+    const clearPermission = (os: OfficeState, id: number) => {
+      os.clearPermissionBubble(id);
+      setPermissionBubbles((prev) => omitKey(prev, id));
+    };
+
     const closeAgent = (os: OfficeState, id: number) => {
       setAgents((prev) => prev.filter((a) => a !== id));
       setSelectedAgent((prev) => (prev === id ? null : prev));
@@ -295,6 +315,8 @@ export function useExtensionMessages(
       unmarkTeammate(id);
       setAgentTools((prev) => omitKey(prev, id));
       setAgentStatuses((prev) => omitKey(prev, id));
+      setAgentAwaitingInput((prev) => omitKey(prev, id));
+      setPermissionBubbles((prev) => omitKey(prev, id));
       setAgentSeenActivity((prev) => omitKey(prev, id));
       setSubagentTools((prev) => omitKey(prev, id));
       // Remove all sub-agent characters belonging to this agent
@@ -320,6 +342,7 @@ export function useExtensionMessages(
       setSubagentTools({});
       setAgentTools({});
       setAgentStatuses({});
+      setAgentAwaitingInput({});
       backgroundParentToolIdsRef.current = {};
       for (const id of incoming) {
         os.setAgentTool(id, null);
@@ -474,6 +497,8 @@ export function useExtensionMessages(
           }
         }
         saveAgentSeats(os);
+      } else if (msg.type === 'endedAgents') {
+        setEndedAgents(msg.entries);
       } else if (msg.type === 'agentClosed') {
         closeAgent(os, msg.id as number);
       } else if (msg.type === 'existingAgents') {
@@ -539,7 +564,7 @@ export function useExtensionMessages(
         os.setAgentActive(id, true);
         // Don't clear the permission bubble if the hook already confirmed permission is needed
         if (!permissionActive) {
-          os.clearPermissionBubble(id);
+          clearPermission(os, id);
         }
         // Create sub-agent character for Task/Agent tool subtasks.
         // agentToolStart for Task/Agent is always emitted via JSONL (with the stable
@@ -626,7 +651,7 @@ export function useExtensionMessages(
           );
         }
         os.setAgentTool(id, null);
-        os.clearPermissionBubble(id);
+        clearPermission(os, id);
       } else if (msg.type === 'agentSelected') {
         const id = msg.id as number;
         setSelectedAgent(id);
@@ -638,9 +663,12 @@ export function useExtensionMessages(
           if (status === 'active') return omitKey(prev, id);
           return { ...prev, [id]: status };
         });
+        const awaiting = status === 'waiting' && msg.awaitingInput === true;
+        setAgentAwaitingInput((prev) => (awaiting ? { ...prev, [id]: true } : omitKey(prev, id)));
         os.setAgentActive(id, status === 'active');
         if (status === 'waiting') {
-          os.showWaitingBubble(id, msg.awaitingInput === true);
+          os.showWaitingBubble(id, msg.awaitingInput === true); // replaces a permission bubble
+          setPermissionBubbles((prev) => omitKey(prev, id));
           playDoneSound();
         }
       } else if (msg.type === 'agentToolPermission') {
@@ -653,7 +681,7 @@ export function useExtensionMessages(
             [id]: list.map((t) => (t.done ? t : { ...t, permissionWait: true })),
           };
         });
-        os.showPermissionBubble(id);
+        showPermission(os, id);
         playPermissionSound();
       } else if (msg.type === 'subagentToolPermission') {
         const id = msg.id as number;
@@ -661,7 +689,7 @@ export function useExtensionMessages(
         // Show permission bubble on the sub-agent character
         const subId = os.getSubagentId(id, parentToolId);
         if (subId !== null) {
-          os.showPermissionBubble(subId);
+          showPermission(os, subId);
         }
       } else if (msg.type === 'agentToolPermissionClear') {
         const id = msg.id as number;
@@ -675,11 +703,11 @@ export function useExtensionMessages(
             [id]: list.map((t) => (t.permissionWait ? { ...t, permissionWait: false } : t)),
           };
         });
-        os.clearPermissionBubble(id);
+        clearPermission(os, id);
         // Also clear permission bubbles on all sub-agent characters of this parent
         for (const [subId, meta] of os.subagentMeta) {
           if (meta.parentAgentId === id) {
-            os.clearPermissionBubble(subId);
+            clearPermission(os, subId);
           }
         }
       } else if (msg.type === 'subagentToolStart') {
@@ -737,6 +765,8 @@ export function useExtensionMessages(
       } else if (msg.type === 'subagentClear') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
+        const clearedSub = os.getSubagentId(id, parentToolId);
+        if (clearedSub !== null) setPermissionBubbles((prev) => omitKey(prev, clearedSub));
         os.forgetBadge(id, parentToolId);
         backgroundParentToolIdsRef.current[id]?.delete(parentToolId);
         setSubagentTools((prev) => {
@@ -955,6 +985,9 @@ export function useExtensionMessages(
     selectedAgent,
     agentTools,
     agentStatuses,
+    agentAwaitingInput,
+    permissionBubbles,
+    endedAgents,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,

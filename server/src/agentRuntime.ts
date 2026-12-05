@@ -12,6 +12,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { AgentEndReason } from '../../core/src/messages.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { isPersistedSpawnChild, restoredAgentInit } from './agentPersistence.js';
 import { createAgentState } from './agentState.js';
@@ -61,6 +62,13 @@ export interface RuntimeLifecycleCallbacks {
   onTeammateRemoved?: (teammateId: number, agent: AgentState, source: string) => void;
 }
 
+/** Why a teammate removed for `source` (removeTeammate) ended, on the Needs-you board. */
+const TEAMMATE_END_REASON: Record<string, AgentEndReason> = {
+  'team-config': 'left-team',
+  'team-switch': 'left-team',
+  'background-complete': 'finished',
+};
+
 export class AgentRuntime {
   // Per-agent timer Maps (shared by all fileWatcher/hookEventHandler operations)
   readonly fileWatchers = new Map<number, fs.FSWatcher>();
@@ -103,7 +111,7 @@ export class AgentRuntime {
     if (provider.team) {
       setTeamProvider(provider.team);
     }
-    setAgentRemovalCallback((id) => this.removeAgent(id));
+    setAgentRemovalCallback((id, reason) => this.removeAgent(id, reason));
     setTeammateRemovalCallback((id) => this.removeTeammate(id, 'team-config'));
     // New-style teammates run their own sessions; registering routes their hook
     // events (PreToolUse, Stop, SessionEnd) directly to the teammate agent.
@@ -280,12 +288,15 @@ export class AgentRuntime {
         this.dismissalTracker.dismiss(agent.jsonlFile);
         // Covers real team leads AND leads of background teammates (which
         // have children but no teamName). No-op when childless.
-        this.removeTeammates(agentId);
+        this.removeTeammates(agentId, 'session-end');
         // Unnamed background spawns die with their lead's session too.
         this.subagentWatch.removeByLead(agentId);
         if (agent.isExternal) {
           this.unregisterAgent(agent.sessionId);
-          this.removeAgent(agentId);
+          this.removeAgent(agentId, 'session-end');
+        } else {
+          // A launched agent's character stays (its terminal is still open): ended all the same.
+          this.store.markEnded(agentId, 'session-end');
         }
       },
     });
@@ -315,8 +326,9 @@ export class AgentRuntime {
 
   // ── Agent removal (shared cleanup) ──
 
-  /** Remove an agent: stop watchers, cancel timers, delete from store. */
-  removeAgent(id: number): void {
+  /** Remove an agent: stop watchers, cancel timers, delete from store. `reason` records it
+   *  as ended (the Needs-you board); null for a removal that is not an ending (shutdown). */
+  removeAgent(id: number, reason: AgentEndReason | null = 'closed'): void {
     const agent = this.store.get(id);
     if (!agent) return;
 
@@ -326,7 +338,7 @@ export class AgentRuntime {
     this.lifecycleCallbacks.onAgentRemoved?.(id, agent);
 
     // Remove from store (fires agentRemoved event) and persist
-    this.store.delete(id);
+    this.store.delete(id, reason ?? undefined);
     this.store.persist();
   }
 
@@ -365,7 +377,7 @@ export class AgentRuntime {
       this.unregisterAgent(agent.sessionId);
     }
     this.lifecycleCallbacks.onTeammateRemoved?.(teammateId, agent, source);
-    this.removeAgent(teammateId);
+    this.removeAgent(teammateId, TEAMMATE_END_REASON[source] ?? 'closed');
     if (agent.leadAgentId !== undefined) {
       this.demoteLeadIfTeamEmpty(agent.leadAgentId);
     }
@@ -408,7 +420,7 @@ export class AgentRuntime {
   }
 
   /** Remove all teammates of a lead agent. */
-  removeTeammates(leadId: number): void {
+  removeTeammates(leadId: number, reason: AgentEndReason = 'closed'): void {
     const teammates: number[] = [];
     for (const [id, agent] of this.store) {
       if (agent.leadAgentId === leadId) {
@@ -423,7 +435,7 @@ export class AgentRuntime {
         if (!agent.spawnToolUseId) {
           this.unregisterAgent(agent.sessionId);
         }
-        this.removeAgent(id);
+        this.removeAgent(id, reason);
       }
     }
   }
@@ -588,7 +600,7 @@ export class AgentRuntime {
   dispose(): void {
     this.stop();
     for (const id of [...this.store.keys()]) {
-      this.removeAgent(id);
+      this.removeAgent(id, null);
     }
   }
 

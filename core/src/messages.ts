@@ -25,6 +25,7 @@ export type ServerMessage =
   | SubagentToolPermission
   | AgentTeamInfo
   | AgentBadge
+  | EndedAgents
   | TeamSetup
   | AgentContextUsage
   | LayoutLoaded
@@ -232,6 +233,24 @@ export interface OfficeTeam {
   members: string[];
   areas: string[];
 }
+
+export interface EndedAgents {
+  type: 'endedAgents';
+  entries: EndedAgent[];
+}
+
+export interface EndedAgent {
+  id: number;
+  agentName?: string;
+  directoryName?: string;
+  role?: AgentRole;
+  teamName?: string;
+  leadAgentId?: number;
+  reason: AgentEndReason;
+  endedAt: number;
+}
+
+export type AgentEndReason = 'session-end' | 'closed' | 'stale' | 'left-team' | 'finished';
 
 export interface TeamSetup {
   type: 'teamSetup';

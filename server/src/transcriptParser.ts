@@ -179,6 +179,7 @@ export function processTranscriptLine(
       if (hasToolUse) {
         cancelWaitingTimer(agentId, waitingTimers);
         agent.isWaiting = false;
+        agent.awaitingInput = false;
         agent.turnActive = true;
         agent.hadToolsInTurn = true;
         agents.broadcast({ type: 'agentStatus', id: agentId, status: 'active' });
@@ -514,6 +515,7 @@ export function processTranscriptLine(
       }
 
       agent.isWaiting = true;
+      agent.awaitingInput = false;
       agent.turnActive = false;
       agent.permissionSent = false;
       agent.hadToolsInTurn = false;

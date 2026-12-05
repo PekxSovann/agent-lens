@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { appendFileSync } from 'node:fs';
 
 import type { StateAdapter } from '../../core/src/adapter.js';
+import type { AgentEndReason } from '../../core/src/messages.js';
 import { redactDeep } from '../../core/src/redact.js';
 import type { PersistedAgent } from '../../core/src/schemas.js';
 import { toPersistedAgent } from './agentPersistence.js';
@@ -15,8 +16,8 @@ import type { AgentState } from './types.js';
  */
 const DEBUG_LOG_PATH = process.env['PIXEL_AGENTS_DEBUG_LOG'];
 
-/** Broadcast types whose strings get a redaction pass (agent*, subagent*). */
-const REDACTED_BROADCAST = /^(agent|subagent)/;
+/** Broadcast types whose strings get a redaction pass (agent*, subagent*, endedAgents). */
+const REDACTED_BROADCAST = /^(agent|subagent|endedAgents$)/;
 
 function debugLogBroadcast(message: Record<string, unknown>): void {
   if (!DEBUG_LOG_PATH) return;
@@ -39,6 +40,9 @@ function debugLogBroadcast(message: Record<string, unknown>): void {
 export interface StoreEvents {
   agentAdded: (id: number, agent: AgentState) => void;
   agentRemoved: (id: number) => void;
+  /** An agent ended (removed with a reason, or its session ended while it stays). Fires
+   *  before agentRemoved, while listeners can still read what they cached about it. */
+  agentEnded: (id: number, agent: AgentState, reason: AgentEndReason) => void;
   agentUpdated: (id: number, agent: AgentState, field: string) => void;
   broadcast: (message: Record<string, unknown>) => void;
 }
@@ -125,12 +129,20 @@ export class AgentStateStore {
     return this;
   }
 
-  delete(id: number): boolean {
-    const existed = this.agents.delete(id);
-    if (existed) {
-      this.emitter.emit('agentRemoved', id);
-    }
-    return existed;
+  /** Remove an agent; with a `reason` it also counts as ended (the Needs-you board). */
+  delete(id: number, reason?: AgentEndReason): boolean {
+    const agent = this.agents.get(id);
+    if (!agent) return false;
+    this.agents.delete(id);
+    if (reason) this.emitter.emit('agentEnded', id, agent, reason);
+    this.emitter.emit('agentRemoved', id);
+    return true;
+  }
+
+  /** An agent that ended but stays in the office (a launched agent whose session ended). */
+  markEnded(id: number, reason: AgentEndReason): void {
+    const agent = this.agents.get(id);
+    if (agent) this.emitter.emit('agentEnded', id, agent, reason);
   }
 
   clear(): void {
