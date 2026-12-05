@@ -14,7 +14,12 @@ import type {
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
-import { applyAgentTokens, dropAgentTokens } from '../components/board.js';
+import {
+  type ActivitySeen,
+  applyAgentTokens,
+  dropAgentTokens,
+  freshActivity,
+} from '../components/board.js';
 import { cardOrderOf } from '../components/cardBar.js';
 import {
   clearToolError,
@@ -112,6 +117,8 @@ export interface DirectorySaved {
 }
 
 interface ExtensionMessageState {
+  /** When an agent last sent news (any agent/sub-agent message under its id): the board's "maybe stuck". */
+  activityAt: (id: number) => number | undefined;
   agents: number[];
   selectedAgent: number | null;
   agentTools: Record<number, ToolActivity[]>;
@@ -329,6 +336,9 @@ export function useExtensionMessages(
   // agentToolsClear must NOT remove them — despawning and re-creating moved the
   // character to a new tile every turn. Cleared by subagentClear/agentClosed.
   const backgroundParentToolIdsRef = useRef<Record<number, Set<string>>>({});
+  const lastActivityRef = useRef(new Map<number, number>());
+  const activitySeenRef = useRef(new Map<number, ActivitySeen>());
+  const activityAt = useCallback((id: number) => lastActivityRef.current.get(id), []);
 
   // the office wears the cast
   useEffect(() => startOfficeSync(castStore), []);
@@ -432,6 +442,10 @@ export function useExtensionMessages(
       }
 
       // Usage bars (usage/usageStore.ts): the bridge's state and the plan usage.
+      const fresh = freshActivity(activitySeenRef.current, msg);
+      if (fresh) lastActivityRef.current.set(msg.id, Date.now());
+      else if (msg.type === 'agentClosed') lastActivityRef.current.delete(msg.id);
+
       if (handleUsageMessage(msg)) return;
       // The cast (characters/castMessages.ts): profiles, items, looks, external sprites.
       if (handleCastMessage(msg, os)) return;
@@ -656,6 +670,7 @@ export function useExtensionMessages(
         const status = msg.status as string;
         const permissionActive = msg.permissionActive as boolean | undefined;
         markSeenActivity(id);
+        if (fresh) os.noteWork(id);
         setToolErrors((prev) => clearToolError(prev, badgeKey(id), toolId));
         setAgentTools((prev) => {
           const list = prev[id] || [];
@@ -866,6 +881,7 @@ export function useExtensionMessages(
         const subToolName = extractToolName(status);
         os.setAgentTool(subId, subToolName);
         os.setAgentActive(subId, true);
+        if (fresh) os.noteWork(subId);
       } else if (msg.type === 'subagentToolDone') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
@@ -1114,6 +1130,7 @@ export function useExtensionMessages(
   }, [subagentTools, subagentCharacters, getOfficeState]);
 
   return {
+    activityAt,
     agents,
     cardAgents,
     saveCardOrder,

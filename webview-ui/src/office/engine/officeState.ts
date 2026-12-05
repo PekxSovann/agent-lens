@@ -5,6 +5,7 @@ import {
   CHARACTER_HIT_HEIGHT,
   CHARACTER_SITTING_OFFSET_PX,
   DISMISS_BUBBLE_FAST_FADE_SEC,
+  FOLLOW_WORK_DWELL_MS,
   FURNITURE_ANIM_INTERVAL_SEC,
   GREETER_ID,
   GREETER_TILE_MARGIN,
@@ -115,6 +116,11 @@ export class OfficeState {
     return () => this.selectionListeners.delete(listener);
   }
   cameraFollowId: number | null = null;
+  /** Follow the work (board option): the camera moves to whoever starts a tool (noteWork). */
+  followWork = false;
+  private followWorkAt = -Infinity;
+  /** Told when a manual pan turns follow-the-work off, so its checkbox unticks. */
+  onFollowWorkOff: (() => void) | null = null;
   hoveredAgentId: number | null = null;
   hoveredTile: { col: number; row: number } | null = null;
   /** Maps "parentId:toolId" → sub-agent character ID (negative) */
@@ -693,6 +699,27 @@ export class OfficeState {
   breakCameraFollow(): void {
     this.cameraFollowId = null;
     this.cancelGreeterCamera();
+    if (this.followWork) {
+      this.followWork = false;
+      this.onFollowWorkOff?.();
+    }
+  }
+
+  setFollowWork(on: boolean): void {
+    this.followWork = on;
+    this.followWorkAt = -Infinity;
+  }
+
+  /** An agent (or sub-agent character) started work: with follow-the-work on, the camera
+   *  goes there, unless it moved less than FOLLOW_WORK_DWELL_MS ago (no ping-pong) or an
+   *  agent is selected. */
+  noteWork(id: number, now = performance.now()): void {
+    if (!this.followWork || this.cameraFollowId === id || !this.characters.has(id)) return;
+    // The user picked an agent: it keeps the camera until they deselect it.
+    if (this.selectedAgentId !== null) return;
+    if (now - this.followWorkAt < FOLLOW_WORK_DWELL_MS) return;
+    this.cameraFollowId = id;
+    this.followWorkAt = now;
   }
 
   /** Select an agent's character and have the camera follow it — what a card

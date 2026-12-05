@@ -6,8 +6,8 @@ Features from the first Agent Lens prototype (Next.js, isometric SVG, Dec 2026) 
 
 - **Debate kit.** A command that writes `.claude/agents/` + a CLAUDE.md rule so that, per domain, two agents (e.g. 2 backend) plan the same task independently, then attack each other's plan; the lead merges and brings real disagreements to the owner as a choice. Built on Claude Code agent teams (peer messaging) where available, subagents otherwise.
 - **HQ / "thinkers" room.** A central room for the lead and thinker agents, team rooms around it. The thinker challenges the owner's prompt before anything is delegated.
-- **"Go further" role.** Reads the prompt and answers: what's missing, what wasn't asked but should be, what would make the result better.
-- **Team kit command.** One command adds a ready set of specialist subagents (thinker, backend-dev, frontend-dev, ops-engineer, code-reviewer, test-writer) and their teams to a repo, append-only, never overwriting the owner's edits, refusing symlinks.
+- ✅ Built (phase 12, in the team kit). **"Go further" role.** Reads the prompt and answers: what's missing, what wasn't asked but should be, what would make the result better.
+- ✅ Built (phase 12): `pixel-agents init-team`. **Team kit command.** One command adds a ready set of specialist subagents (thinker, backend-dev, frontend-dev, ops-engineer, code-reviewer, test-writer) and their teams to a repo, append-only, never overwriting the owner's edits, refusing symlinks.
 
 ## Talking to agents (control: opt-in, off by default, owner only)
 
@@ -18,10 +18,10 @@ Features from the first Agent Lens prototype (Next.js, isometric SVG, Dec 2026) 
 
 ## Following the work
 
-- **Follow mode.** The camera follows the work room to room (handoffs, newest activity).
+- ✅ Built (phase 12, board option). **Follow mode.** The camera follows the work room to room (handoffs, newest activity).
 - **Board view.** Kanban columns per status next to the office view.
 - **Verdict guess.** PASS/FAIL guessed from a reviewer's last message (with negation handling), labelled "guessed".
-- **Stuck detection.** Running with no event for N seconds (default 120) → "maybe stuck".
+- ✅ Built (phase 12, board marker). **Stuck detection.** Running with no event for N seconds (default 120) → "maybe stuck".
 
 ## From the owner, 2026-12-05
 

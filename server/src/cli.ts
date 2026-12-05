@@ -51,6 +51,7 @@ import {
 } from './providers/index.js';
 import { Schedules } from './schedules.js';
 import { PixelAgentsServer } from './server.js';
+import { installTeamKit } from './teamKit.js';
 import {
   defaultPtyHostSocket,
   ptyHostLogFile,
@@ -157,6 +158,11 @@ export function parseArgs(argv: string[]): CliArgs {
       args.ptyHost = true;
       args.ptyHostSocket = path.resolve(raw);
       i++;
+    } else if (!argv[i].startsWith('-')) {
+      // Commands come first (`pixel-agents init-team`); a stray word is a typo, not a no-op.
+      throw new CliArgsError(
+        `Unknown argument "${argv[i]}". Commands go first: pixel-agents init-team [dir]. See --help.`,
+      );
     } else if (argv[i] === '--help') {
       console.log(`${PRODUCT_NAME} (built on Pixel Agents)
 
@@ -183,7 +189,13 @@ Options:
                         (e.g. to update it) leaves agents running
   --pty-host-socket <path>
                         That process's socket (implies --pty-host)
-  --help                Show this help message`);
+  --help                Show this help message
+
+Commands:
+  init-team [dir]       Add a ready team of specialist agents to a project
+                        (default: the current folder): .claude/agents/*.md,
+                        a team rule and agentoffice.config.json. Existing
+                        files are never changed`);
       process.exit(0);
     }
   }
@@ -302,7 +314,31 @@ async function openTerminalSessions(args: CliArgs, distRoot: string): Promise<Te
 
 // ── Main ──────────────────────────────────────────────────────
 
+/** `init-team [dir]`: install the team kit and say what was written and what was kept. */
+function runInitTeam(dir: string | undefined): never {
+  if (dir?.startsWith('-')) {
+    console.log('Usage: pixel-agents init-team [dir]   (dir defaults to the current folder)');
+    process.exit(dir === '--help' ? 0 : 1);
+  }
+  const root = path.resolve(dir ?? process.cwd());
+  try {
+    const { written, kept } = installTeamKit(root);
+    for (const f of written) console.log(`${LOG} Added ${path.relative(root, f)}`);
+    for (const f of kept)
+      console.log(`${LOG} Kept your ${path.relative(root, f)} (already exists)`);
+    console.log(
+      `${LOG} Team kit ready in ${root}. Agent teams (peer messages) are optional and experimental:` +
+        ` set CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 in that project's .claude/settings.json "env" to try them.`,
+    );
+    process.exit(0);
+  } catch (err) {
+    console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+}
+
 async function main(): Promise<void> {
+  if (process.argv[2] === 'init-team') runInitTeam(process.argv[3]);
   let args: CliArgs;
   try {
     args = parseArgs(process.argv.slice(2));

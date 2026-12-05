@@ -7,6 +7,7 @@ import type {
   ScheduleSource,
   TokenCounts,
 } from '../../../core/src/messages.js';
+import { QUIET_AFTER_MS } from '../constants.js';
 import { ROLE_BADGE_TEXT } from '../office/badge.js';
 import type { ReviewStamp, RoundCount } from '../office/challenges.js';
 import { extractToolName } from '../office/toolUtils.js';
@@ -237,6 +238,56 @@ export function buildBoard(
     });
   }
   return out;
+}
+
+/** "Quiet for 3 min, maybe stuck": a working agent (not a sub-agent row: their news comes
+ *  under the lead's id) that has sent nothing for QUIET_AFTER_MS. "Maybe": a long Bash
+ *  or test run is quiet too. Undefined when it isn't quiet or nothing was heard yet. */
+export function quietText(
+  row: Pick<BoardRow, 'bucket' | 'child'>,
+  lastActivity: number | undefined,
+  now: number,
+): string | undefined {
+  if (row.bucket !== 'working' || row.child || lastActivity === undefined) return undefined;
+  if (now - lastActivity < QUIET_AFTER_MS) return undefined;
+  return `Quiet for ${formatSince(lastActivity, now)}, maybe stuck`;
+}
+
+/** Per agent: the tool events and last status already counted as activity. */
+export interface ActivitySeen {
+  keys: Set<string>;
+  status?: string;
+}
+
+const SEEN_KEYS_MAX = 2000;
+
+/**
+ * Is this message news of work, seen for the first time? Only tool starts/ends/prompts and
+ * status changes count, each once: a reconnect replays the same tool ids and statuses (and
+ * badges, tokens, context), which must neither reset "maybe stuck" nor move the camera.
+ */
+export function freshActivity(
+  seen: Map<number, ActivitySeen>,
+  msg: { type: string; id?: unknown; toolId?: unknown; parentToolId?: unknown; status?: unknown },
+): boolean {
+  if (typeof msg.id !== 'number') return false;
+  if (msg.type === 'agentClosed') {
+    seen.delete(msg.id);
+    return false;
+  }
+  let entry = seen.get(msg.id);
+  if (!entry) seen.set(msg.id, (entry = { keys: new Set() }));
+  if (msg.type === 'agentStatus') {
+    if (typeof msg.status !== 'string' || msg.status === entry.status) return false;
+    entry.status = msg.status;
+    return true;
+  }
+  if (!/^(agent|subagent)Tool(Start|Done|Permission)$/.test(msg.type)) return false;
+  const key = `${msg.type}:${String(msg.parentToolId ?? '')}:${String(msg.toolId ?? '')}`;
+  if (entry.keys.has(key)) return false;
+  if (entry.keys.size >= SEEN_KEYS_MAX) entry.keys.clear(); // shortcut: a very long session may re-count one replay after this
+  entry.keys.add(key);
+  return true;
 }
 
 export interface SinceEntry {

@@ -55,6 +55,14 @@ The container runs `node dist/cli.js --host 0.0.0.0 --port 3100 --no-terminal` a
 
 ## Teams
 
+**Quickest start:** run this in your project folder to add a ready team, one per room of the default office:
+
+```bash
+npx pixel-agents init-team
+```
+
+It adds `.claude/agents/` (thinker and go-further in HQ, two backend builders who challenge each other, frontend, ops, test writer, security and code reviewers), a rule in `.claude/rules/agent-office-team.md` telling the lead how to use them, and `agentoffice.config.json`. It never changes a file that already exists and refuses symlinked folders. Edit the agents afterwards like any other.
+
 A team is a specialty: a name, a colour, its members (subagent types from `.claude/agents/` or agent-team teammate names) and the Areas (rooms) it sits in. Characters get a badge with their role (lead, clarifier, explorer, builder, tester, reviewer, security) and team.
 
 - **Wizard:** **Settings → Teams** in the tokened browser. It lists the agents found in the project's `.claude/agents/`, checks colours for contrast and colour-blindness, and saves `agentoffice.config.json` in the project.
@@ -77,6 +85,10 @@ A team is a specialty: a name, a colour, its members (subagent types from `.clau
 ```
 
 `version` must be `1`, `color` is `#rrggbb`, names are up to 40 characters. `roles` overrides the role guessed from an agent's name. Bad entries are skipped and listed in the Teams panel. Then paint an Area with the same label (`Backend`) in the **Layout** editor so the team sits together.
+
+## Following the work
+
+The **Board** (below the zoom buttons) lists every agent in Needs you / Working / Done / Ended. A working agent that has sent nothing for 2 minutes gets "Quiet for N min, maybe stuck" (a long test run is quiet too, hence "maybe"). Tick **Follow the work** on the board and the camera moves to whoever starts a task, staying at least 8 s on each; panning the office turns it off.
 
 ## Challenge kit
 

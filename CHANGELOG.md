@@ -4,6 +4,12 @@
 
 Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pixel-agents` command and `~/.pixel-agents` keep upstream's names.
 
+### Phase 12: team kit, following the work
+
+- `pixel-agents init-team [dir]` adds a ready team (thinker, go-further, two backend builders, frontend, ops, test writer, security and code reviewers), a lead rule and a config matching the default office's rooms. Never changes existing files; refuses symlinked folders.
+- Board: a working agent silent for 2 minutes reads "Quiet for N min, maybe stuck".
+- Board option **Follow the work**: the camera moves to whoever starts a task (8 s minimum per agent); a manual pan turns it off.
+
 ### Phase 7: name, intro, docs
 
 - Display name **TweenMe Agents** in the browser tab, the CLI banner and log prefix, the hooks and usage-bar disclosures, and a credit line in Settings. Defined once in `core/src/branding.ts`.

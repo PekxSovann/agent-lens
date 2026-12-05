@@ -102,6 +102,8 @@ export const WALL_COLOR = '#3A3A5C';
 // ── Camera ───────────────────────────────────────────────────
 export const CAMERA_FOLLOW_LERP = 0.1;
 export const CAMERA_FOLLOW_SNAP_THRESHOLD = 0.5;
+/** Follow the work: the camera stays on one agent at least this long before moving on. */
+export const FOLLOW_WORK_DWELL_MS = 8_000;
 
 // ── Zoom ─────────────────────────────────────────────────────
 export const ZOOM_MIN = 1;
@@ -905,3 +907,6 @@ export const ROUND_CHIP_WARN_FILL = '#ffc107';
 /** The handoff document: a light sheet, dark outline and ruled lines. */
 export const HANDOFF_PAPER_FILL = '#f5f1e6';
 export const HANDOFF_PAPER_INK = '#0a0a14';
+
+/** Needs-you board: a working agent silent this long is marked "maybe stuck". */
+export const QUIET_AFTER_MS = 120_000;

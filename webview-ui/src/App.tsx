@@ -123,6 +123,7 @@ function App() {
     reviewRounds,
     debates,
     schedules,
+    activityAt,
     toolErrors,
     replyCards,
     chatMessages,
@@ -349,6 +350,21 @@ function App() {
   }, [showAreas, setShowAreas]);
 
   // Board option "Show tokens": counts next to the office badges, persisted like Show Areas.
+  // Follow the work (board option, this browser only): OfficeState moves the camera;
+  // a manual pan turns it off there and unticks the box here.
+  const [followWork, setFollowWork] = useState(false);
+  const onFollowWorkChange = useCallback((on: boolean) => {
+    setFollowWork(on);
+    getOfficeState().setFollowWork(on);
+  }, []);
+  useEffect(() => {
+    const os = getOfficeState();
+    os.onFollowWorkOff = () => setFollowWork(false);
+    return () => {
+      os.onFollowWorkOff = null;
+    };
+  }, []);
+
   const onShowTokensChange = useCallback(
     (next: boolean) => {
       setShowTokens(next);
@@ -725,12 +741,15 @@ function App() {
                   tokenTotals={tokenTotals}
                   showTokens={showTokens}
                   onShowTokensChange={onShowTokensChange}
+                  followWork={followWork}
+                  onFollowWorkChange={onFollowWorkChange}
                   replyCards={replyCards}
                   onReplyAction={controlAllowed ? handleReplyAction : undefined}
                   chatMessages={chatMessages}
                   onChatSend={chatAllowed ? handleChatSend : undefined}
                   debates={boardDebates}
                   schedules={schedules}
+                  activityAt={activityAt}
                   mobile
                 />
               </div>
@@ -749,12 +768,15 @@ function App() {
                 tokenTotals={tokenTotals}
                 showTokens={showTokens}
                 onShowTokensChange={onShowTokensChange}
+                followWork={followWork}
+                onFollowWorkChange={onFollowWorkChange}
                 replyCards={replyCards}
                 onReplyAction={controlAllowed ? handleReplyAction : undefined}
                 chatMessages={chatMessages}
                 onChatSend={chatAllowed ? handleChatSend : undefined}
                 debates={boardDebates}
                 schedules={schedules}
+                activityAt={activityAt}
               />
             </ZoomControls>
           )}

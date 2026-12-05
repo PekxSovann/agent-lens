@@ -13,6 +13,7 @@ import {
   formatSince,
   formatTokens,
   nextRunText,
+  quietText,
   SCHEDULE_SOURCE,
   tokensLabel,
   totalTokens,
@@ -40,6 +41,9 @@ interface NeedsYouBoardProps {
   /** Board option: token counts next to the office badges (persisted). */
   showTokens: boolean;
   onShowTokensChange: (show: boolean) => void;
+  /** Board option: the camera follows whoever starts work (off on a manual pan). */
+  followWork?: boolean;
+  onFollowWorkChange?: (on: boolean) => void;
   /** Answer cards (only a tokened office of a --allow-control server gets any). */
   replyCards?: ReplyPending[];
   onReplyAction?: (action: ReplyCardAction) => void;
@@ -50,6 +54,8 @@ interface NeedsYouBoardProps {
   debates?: DebateLine[];
   /** Scheduled agents found locally: only a tokened office gets them (null: none sent). */
   schedules?: ScheduleList | null;
+  /** When an agent last sent news (any agent or sub-agent message under its id). */
+  activityAt?: (id: number) => number | undefined;
 }
 
 const SECTION_TEXT: Record<BoardBucket, string> = {
@@ -73,12 +79,15 @@ export function NeedsYouBoard({
   tokenTotals: totals,
   showTokens,
   onShowTokensChange,
+  followWork = false,
+  onFollowWorkChange,
   replyCards = [],
   onReplyAction,
   chatMessages = [],
   onChatSend,
   debates = [],
   schedules = null,
+  activityAt,
 }: NeedsYouBoardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -221,6 +230,16 @@ export function NeedsYouBoard({
               />
               Show tokens in the office
             </label>
+            {onFollowWorkChange && (
+              <label className="flex items-center gap-6 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={followWork}
+                  onChange={(e) => onFollowWorkChange(e.target.checked)}
+                />
+                Follow the work (camera moves to whoever starts a task; panning stops it)
+              </label>
+            )}
           </div>
           {BOARD_SECTIONS.map(({ bucket, title, icon }) => {
             const rows = bucket === 'ended' ? ended : sections[bucket];
@@ -252,6 +271,7 @@ export function NeedsYouBoard({
                         <BoardRowView
                           row={row}
                           since={formatSince(sinceOf(row), now)}
+                          quiet={quietText(row, activityAt?.(row.id), now)}
                           onSelect={onSelect}
                         />
                         {onReplyAction &&
@@ -340,10 +360,12 @@ export function NeedsYouBoard({
 function BoardRowView({
   row,
   since,
+  quiet,
   onSelect,
 }: {
   row: BoardRow;
   since: string;
+  quiet?: string;
   onSelect: (row: BoardRow) => void;
 }) {
   const body = (
@@ -357,6 +379,12 @@ function BoardRowView({
         <span className="ml-auto text-xs text-text-muted shrink-0">{since}</span>
       </span>
       <span className="block text-sm text-text-muted truncate">{row.detail}</span>
+      {quiet && (
+        <span className="block text-sm truncate text-status-permission" data-testid="board-quiet">
+          <span aria-hidden="true">⏸ </span>
+          {quiet}
+        </span>
+      )}
       {row.toolError && (
         <span
           className="block text-sm truncate text-status-permission"

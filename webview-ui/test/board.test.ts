@@ -12,6 +12,8 @@ import {
   dropAgentTokens,
   formatSince,
   formatTokens,
+  freshActivity,
+  quietText,
   type SinceEntry,
   subTokensOf,
   tokensLabel,
@@ -334,5 +336,48 @@ describe('token counts', () => {
       '12': t(3),
       '12:b': t(4),
     });
+  });
+});
+
+describe('quietText (maybe stuck)', () => {
+  const now = 10 * 60_000;
+  it('marks a working agent silent for 2 min or more', () => {
+    expect(quietText({ bucket: 'working', child: false }, now - 3 * 60_000, now)).toBe(
+      'Quiet for 3 min, maybe stuck',
+    );
+  });
+  it('leaves recent, non-working, sub-agent and never-heard rows alone', () => {
+    expect(quietText({ bucket: 'working', child: false }, now - 60_000, now)).toBeUndefined();
+    expect(quietText({ bucket: 'done', child: false }, 0, now)).toBeUndefined();
+    expect(quietText({ bucket: 'needsYou', child: false }, 0, now)).toBeUndefined();
+    expect(quietText({ bucket: 'working', child: true }, 0, now)).toBeUndefined();
+    expect(quietText({ bucket: 'working', child: false }, undefined, now)).toBeUndefined();
+  });
+});
+
+describe('freshActivity', () => {
+  it('counts each tool event and status change once, so a reconnect replay counts nothing', () => {
+    const seen = new Map();
+    const start = { type: 'agentToolStart', id: 1, toolId: 't1' };
+    expect(freshActivity(seen, start)).toBe(true);
+    expect(freshActivity(seen, { type: 'agentStatus', id: 1, status: 'waiting' })).toBe(true);
+    // The replay after a reconnect: same tool, same status, plus non-work messages.
+    expect(freshActivity(seen, start)).toBe(false);
+    expect(freshActivity(seen, { type: 'agentStatus', id: 1, status: 'waiting' })).toBe(false);
+    expect(freshActivity(seen, { type: 'agentTokens', id: 1 })).toBe(false);
+    expect(freshActivity(seen, { type: 'agentBadge', id: 1 })).toBe(false);
+    // New work.
+    expect(freshActivity(seen, { type: 'agentToolDone', id: 1, toolId: 't1' })).toBe(true);
+    expect(
+      freshActivity(seen, { type: 'subagentToolStart', id: 1, parentToolId: 'p', toolId: 's1' }),
+    ).toBe(true);
+    expect(freshActivity(seen, { type: 'agentStatus', id: 1, status: 'active' })).toBe(true);
+  });
+
+  it('forgets a closed agent', () => {
+    const seen = new Map();
+    freshActivity(seen, { type: 'agentToolStart', id: 2, toolId: 't' });
+    expect(freshActivity(seen, { type: 'agentClosed', id: 2 })).toBe(false);
+    expect(seen.has(2)).toBe(false);
   });
 });

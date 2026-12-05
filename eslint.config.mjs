@@ -42,6 +42,7 @@ export default [
     files: [
       'adapters/vscode/constants.ts',
       'core/src/teamColors.ts',
+      'server/src/teamKit.ts',
       'server/__tests__/teamColors.test.ts',
       'server/__tests__/teamConfig.test.ts',
       'server/__tests__/officeTeams.test.ts',

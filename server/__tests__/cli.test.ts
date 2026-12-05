@@ -72,6 +72,12 @@ describe('parseArgs', () => {
     expect(args.host).toBe('127.0.0.1');
   });
 
+  it('refuses a stray word instead of ignoring it (a misplaced or misspelled command)', () => {
+    expect(() => parseArgs(['--port', '3100', 'init-team'])).toThrow(/Commands go first/);
+    expect(() => parseArgs(['init-tem'])).toThrow(CliArgsError);
+    expect(parseArgs(['--host', 'example.test']).host).toBe('example.test');
+  });
+
   // 2. Valid --port is accepted
   it('accepts a valid --port', () => {
     expect(parseArgs(['--port', '3100']).port).toBe(3100);
