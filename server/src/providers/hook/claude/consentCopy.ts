@@ -39,6 +39,12 @@ export const CONSENT_FACT_DATA =
   'server on this machine. Everything stays local - the server listens only on 127.0.0.1 - unless ' +
   'you explicitly start it with --host to expose it on your network.';
 
+/** WHEN a hook waits: only for answer cards, only with --allow-control. */
+export const CONSENT_FACT_REPLIES =
+  'If you start the server with --allow-control, these hooks may hold a permission prompt for up to ' +
+  '2 minutes, or a question for up to 5, while the office is open, so you can answer it there. ' +
+  '"Answer in the terminal" hands it back at once. Without --allow-control they never wait.';
+
 /** HOW to undo it. */
 export const CONSENT_FACT_REVERSIBLE =
   'You can remove the hooks at any time from Settings → Instant Detection (Hooks).';
@@ -51,7 +57,7 @@ export const CONSENT_FACT_REVERSIBLE =
  *  disclosure facts by design: the facts all live in CONSENT_DISCLOSURE. */
 export const CONSENT_INSTALL_HEADLINE = 'One more thing: hooks!';
 
-/** The three disclosure facts, in order, as one block.
+/** The disclosure facts, in order, as one block.
  *
  *  This is the consent step's body. The IntroBubble splits it on the blank
  *  lines and renders every paragraph in full on the decision surface itself — no
@@ -60,5 +66,6 @@ export const CONSENT_INSTALL_HEADLINE = 'One more thing: hooks!';
 export const CONSENT_DISCLOSURE = [
   CONSENT_FACT_WHAT,
   CONSENT_FACT_DATA,
+  CONSENT_FACT_REPLIES,
   CONSENT_FACT_REVERSIBLE,
 ].join('\n\n');

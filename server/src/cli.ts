@@ -40,6 +40,8 @@ import { EndedAgents } from './endedAgents.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { OfficeTeams } from './officeTeams.js';
+import { hooksLackReplies } from './providers/hook/claude/claudeHookInstaller.js';
+import { CONSENT_FACT_REPLIES } from './providers/hook/claude/consentCopy.js';
 import {
   claudeProvider,
   copyHookScript,
@@ -524,8 +526,11 @@ async function main(): Promise<void> {
         );
       } else if (copyHookScriptOrReport(packageRoot)) {
         try {
+          // An install from before answer cards gains hooks that may wait: say so once.
+          const upgradesToReplies = hooksLackReplies();
           await claudeProvider.installHooks(`http://127.0.0.1:${config.port}`, config.token);
           console.log(`${LOG} Hooks installed`);
+          if (upgradesToReplies) console.log(`${LOG} Hooks updated. ${CONSENT_FACT_REPLIES}`);
         } catch (err) {
           console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
         }

@@ -98,21 +98,32 @@ export function isOurHook(hook: ClaudeHookEntry['hooks'][number]): boolean {
   );
 }
 
-/** Build the shell command that Claude Code will execute for each hook event. */
+/** Build the shell command that Claude Code will execute for each hook event.
+ *  `--replies` lets the script wait for an answer card (only for a server started
+ *  with --allow-control and an office open; see hooks/claude-hook.ts). */
 function makeHookCommand(): string {
   const scriptPath = bundledScriptPath(CLAUDE_HOOK_SCRIPT_NAME);
-  return `node "${scriptPath}"`;
+  return `node "${scriptPath}" --replies`;
 }
 
+/** Hook timeouts (seconds) above the script's longest wait for an answer card:
+ *  PermissionRequest waits up to 125 s, PreToolUse (AskUserQuestion only; any other
+ *  tool returns at once) up to 292 s. Everything else is fire-and-forget. */
+export const HOOK_TIMEOUT_SECONDS: Readonly<Record<string, number>> = {
+  PermissionRequest: 130,
+  PreToolUse: 300,
+};
+const DEFAULT_HOOK_TIMEOUT_SECONDS = 5;
+
 /** Create a hook entry object for Claude's settings.json. Matcher is empty (catch-all). */
-export function makeHookEntry(): ClaudeHookEntry {
+export function makeHookEntry(event?: string): ClaudeHookEntry {
   return {
     matcher: '',
     hooks: [
       {
         type: 'command',
         command: makeHookCommand(),
-        timeout: 5,
+        timeout: (event && HOOK_TIMEOUT_SECONDS[event]) || DEFAULT_HOOK_TIMEOUT_SECONDS,
       },
     ],
   };

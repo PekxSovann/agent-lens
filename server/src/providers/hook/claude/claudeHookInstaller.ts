@@ -117,6 +117,30 @@ export function areHooksInstalled(): boolean {
   );
 }
 
+/** Whether some hook of ours is installed WITHOUT --replies: an install from before
+ *  answer cards, which the next install upgrades into hooks that may wait. */
+export function hooksLackReplies(): boolean {
+  let settings: ClaudeSettings;
+  try {
+    settings = readClaudeSettings();
+  } catch {
+    return false;
+  }
+  const hooks = settings.hooks;
+  if (!hooks || typeof hooks !== 'object' || Array.isArray(hooks)) return false;
+  return Object.values(hooks).some(
+    (entries) =>
+      Array.isArray(entries) &&
+      entries.some(
+        (entry) =>
+          entry !== null &&
+          typeof entry === 'object' &&
+          Array.isArray(entry.hooks) &&
+          entry.hooks.some((h) => isOurHook(h) && !/\s--replies(\s|$)/.test(h.command)),
+      ),
+  );
+}
+
 /**
  * Install Pixel Agents hook entries into ~/.claude/settings.json for
  * Notification, Stop, and PermissionRequest events. Idempotent: removes
@@ -198,7 +222,7 @@ function installEntries(): Promise<boolean> {
       }
       const entries = hooks[event];
       // Remove any existing Pixel Agents commands (in case the script path changed)
-      const filtered = (withoutOurEntries(entries) ?? entries).concat(makeHookEntry());
+      const filtered = (withoutOurEntries(entries) ?? entries).concat(makeHookEntry(event));
       if (JSON.stringify(filtered) !== JSON.stringify(entries)) {
         hooks[event] = filtered;
         changed = true;

@@ -63,6 +63,6 @@ describe('consent copy', () => {
   // lines and renders one <p> per fact. Collapsing it to one run of prose
   // would be a silent legibility regression.
   it('is a paragraph-separated block', () => {
-    expect(CONSENT_DISCLOSURE.split('\n\n')).toHaveLength(3);
+    expect(CONSENT_DISCLOSURE.split('\n\n')).toHaveLength(4);
   });
 });

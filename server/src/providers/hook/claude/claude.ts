@@ -179,8 +179,28 @@ function normalizeHookEvent(
     }
 
     case 'PostToolUse':
-    case 'PostToolUseFailure':
       return { sessionId, event: { kind: 'toolEnd', toolId: 'current' } };
+
+    case 'PostToolUseFailure':
+      // An interrupt (is_interrupt) is the owner stopping it, not a failure to show.
+      if (raw.is_interrupt === true) {
+        return { sessionId, event: { kind: 'toolEnd', toolId: 'current' } };
+      }
+      return {
+        sessionId,
+        event: {
+          kind: 'toolEnd',
+          toolId: 'current',
+          failure: {
+            toolName: typeof raw.tool_name === 'string' ? raw.tool_name : 'A tool',
+            ...(typeof raw.tool_use_id === 'string' ? { toolUseId: raw.tool_use_id } : {}),
+            ...(typeof raw.error === 'string' ? { error: raw.error } : {}),
+            ...(typeof raw.agent_id === 'string' && typeof raw.agent_type === 'string'
+              ? { subagentType: raw.agent_type }
+              : {}),
+          },
+        },
+      };
 
     case 'Stop':
       return { sessionId, event: { kind: 'turnEnd' } };

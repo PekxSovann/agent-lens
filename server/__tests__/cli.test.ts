@@ -352,12 +352,17 @@ describe('dist/cli.js entry-point guard', () => {
 
     await runCliServer(tmpHome, async ({ output }) => {
       await waitForCondition(() => output().includes('[TweenMe Agents] Hooks installed'));
+      // The old install becomes one that may wait for answer cards: said once, in full.
+      await waitForCondition(() => output().includes('Without --allow-control they never wait.'));
+      expect(output().split('Hooks updated.').length).toBe(2);
       const after = JSON.parse(fs.readFileSync(settingsPath, 'utf-8')) as {
         permissions?: unknown;
         hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>;
       };
       const ourEvents = Object.entries(after.hooks)
-        .filter(([, entries]) => entries.some((e) => e.hooks.some((h) => h.command === ourCommand)))
+        .filter(([, entries]) =>
+          entries.some((e) => e.hooks.some((h) => h.command === `${ourCommand} --replies`)),
+        )
         .map(([event]) => event)
         .sort();
       expect(ourEvents).toEqual([...CLAUDE_HOOK_EVENTS].sort());

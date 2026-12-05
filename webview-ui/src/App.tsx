@@ -24,6 +24,7 @@ import { IntroBubble } from './components/IntroBubble.js';
 import { LoadingScene } from './components/LoadingScene.js';
 import { MigrationNotice } from './components/MigrationNotice.js';
 import { NeedsYouBoard } from './components/NeedsYouBoard.js';
+import type { ReplyCardAction } from './components/ReplyCard.js';
 import { SettingsModal } from './components/SettingsModal.js';
 import { TeamsModal } from './components/TeamsModal.js';
 import { TerminalDrawer } from './components/TerminalDrawer.js';
@@ -46,6 +47,7 @@ import { useIsMobile } from './hooks/useIsMobile.js';
 import { useKeyboardViewport } from './hooks/useKeyboardViewport.js';
 import { useLaunchActions } from './hooks/useLaunchActions.js';
 import { popClass, usePresence } from './hooks/usePresence.js';
+import { useReplyPresence } from './hooks/useReplyPresence.js';
 import { useTerminalDrawer } from './hooks/useTerminalDrawer.js';
 import { MobileMenu, MobileMenuButton } from './mobile/MobileMenu.js';
 import { MobileShell } from './mobile/MobileShell.js';
@@ -116,6 +118,8 @@ function App() {
     endedAgents,
     reviewStamps,
     reviewRounds,
+    toolErrors,
+    replyCards,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,
@@ -465,10 +469,15 @@ function App() {
   const liveSubKeys = new Set(
     subagentCharacters.map((s) => badgeKey(s.parentAgentId, s.parentToolId)),
   );
+  // The kind of an agent's (or sub-agent's, by badgeKey) oldest answer card.
+  const replyKindOf = (key: string) =>
+    replyCards.find((c) => badgeKey(c.agentId, c.parentToolId) === key)?.kind;
   const boardSections = buildBoard(
     agents.map((id) => {
       const ch = boardOffice.characters.get(id);
       return {
+        reply: replyKindOf(badgeKey(id)),
+        toolError: toolErrors[badgeKey(id)],
         id,
         label: agentLabel(id, ch?.agentName, ch?.directoryName),
         badge: boardBadge(badgeKey(id)),
@@ -495,6 +504,8 @@ function App() {
         .at(-1)?.status,
       verdict: reviewStamps[badgeKey(sub.parentAgentId, sub.parentToolId)],
       tokens: agentTokens[badgeKey(sub.parentAgentId, sub.parentToolId)],
+      reply: replyKindOf(badgeKey(sub.parentAgentId, sub.parentToolId)),
+      toolError: toolErrors[badgeKey(sub.parentAgentId, sub.parentToolId)],
     })),
     endedAgents,
   );
@@ -507,6 +518,17 @@ function App() {
     if (team) tokenTeams.set(key, team);
   }
   const tokenTotals = boardTokenTotals(agentTokens, (key) => tokenTeams.get(key));
+  // Answer cards: what a card sends, and the presence heartbeat that lets hooks wait
+  // (only from a visible tab of a control-allowed office; the server refuses the rest).
+  const handleReplyAction = useCallback((action: ReplyCardAction) => {
+    if (action.kind === 'release') transport.send({ type: 'replyRelease', id: action.id });
+    else {
+      const { id, behavior, message, answers } = action;
+      transport.send({ type: 'replyAnswer', id, behavior, message, answers });
+    }
+  }, []);
+  useReplyPresence(controlAllowed);
+
   // A board row selects its character; an agent's row does what its card does
   // (its terminal pane only where control gave it one).
   const handleBoardSelect = useCallback(
@@ -684,6 +706,8 @@ function App() {
                   tokenTotals={tokenTotals}
                   showTokens={showTokens}
                   onShowTokensChange={onShowTokensChange}
+                  replyCards={replyCards}
+                  onReplyAction={controlAllowed ? handleReplyAction : undefined}
                   mobile
                 />
               </div>
@@ -702,6 +726,8 @@ function App() {
                 tokenTotals={tokenTotals}
                 showTokens={showTokens}
                 onShowTokensChange={onShowTokensChange}
+                replyCards={replyCards}
+                onReplyAction={controlAllowed ? handleReplyAction : undefined}
               />
             </ZoomControls>
           )}
@@ -804,6 +830,7 @@ function App() {
               alwaysShowOverlay={alwaysShowOverlay}
               reviewStamps={reviewStamps}
               reviewRounds={reviewRounds}
+              toolErrors={toolErrors}
               agentTokens={showTokens ? agentTokens : undefined}
             />
           </div>

@@ -8,6 +8,7 @@ import { ROLE_BADGE_TEXT } from '../office/badge.js';
 import type { ReviewStamp, RoundCount } from '../office/challenges.js';
 import { extractToolName } from '../office/toolUtils.js';
 import type { ToolActivity } from '../office/types.js';
+import type { ToolErrorMark } from './replies.js';
 
 /** The Needs-you board's sections, in the order they show. */
 export type BoardBucket = 'needsYou' | 'working' | 'done' | 'ended';
@@ -29,13 +30,15 @@ export interface BucketInput {
   awaitingInput: boolean;
   /** A tool is running, or the turn is active. */
   working: boolean;
+  /** An answer card waits on the owner (its own or a sub-agent's). */
+  replyPending?: boolean;
 }
 
 /** Which section an agent belongs in. A permission prompt (its own or a sub-agent's)
  *  beats everything live; a running tool beats a stale awaiting-input flag. */
 export function boardBucket(i: BucketInput): BoardBucket {
   if (i.ended) return 'ended';
-  if (i.permission || i.childPermission) return 'needsYou';
+  if (i.permission || i.childPermission || i.replyPending) return 'needsYou';
   if (i.working) return 'working';
   if (i.awaitingInput) return 'needsYou';
   return 'done';
@@ -48,6 +51,11 @@ export interface BoardRow {
   bucket: BoardBucket;
   /** A sub-agent, drawn under its parent. */
   child: boolean;
+  /** A sub-agent's lead and spawning tool (where its answer cards go). */
+  parentAgentId?: number;
+  parentToolId?: string;
+  /** Its last tool call failed ("Bash failed: …"), until its next tool or turn end. */
+  toolError?: ToolErrorMark;
   /** The character is in the office, so a click can select it. */
   selectable: boolean;
   label: string;
@@ -87,6 +95,9 @@ export interface BoardLiveAgent {
   tokens?: TokenCounts;
   /** Its sub-agents' totals, finished ones included (subTokensOf). */
   subTokens?: TokenCounts[];
+  /** The kind of its own oldest answer card, if any. */
+  reply?: 'permission' | 'question';
+  toolError?: ToolErrorMark;
 }
 
 export interface BoardSubagent {
@@ -101,7 +112,11 @@ export interface BoardSubagent {
   activeStatus?: string;
   verdict?: BoardVerdict;
   tokens?: TokenCounts;
+  reply?: 'permission' | 'question';
+  toolError?: ToolErrorMark;
 }
+
+const REPLY_TEXT = { permission: 'Permission: answer here', question: 'Question for you' } as const;
 
 const END_REASON_TEXT: Record<AgentEndReason, string> = {
   'session-end': 'Session ended',
@@ -146,18 +161,22 @@ export function buildBoard(
     const endedEntry = endedById.get(a.id);
     const childPermission = subs.some((s) => s.permission);
     const permission = ownTool !== undefined || (a.permissionBubble && !childPermission);
+    const childReply = subs.some((s) => s.reply);
     const bucket = boardBucket({
       ended: endedEntry !== undefined,
       permission,
       childPermission,
       awaitingInput: a.awaitingInput,
       working: running.length > 0 || (a.seenActivity && a.status !== 'waiting'),
+      replyPending: a.reply !== undefined || childReply,
     });
     let detail: string;
     if (bucket === 'ended') detail = END_REASON_TEXT[endedEntry!.reason];
+    else if (a.reply) detail = REPLY_TEXT[a.reply];
     else if (permission)
       detail = `Permission: ${(ownTool && extractToolName(ownTool.status)) || 'a tool'}`;
     else if (childPermission) detail = 'A sub-agent needs permission';
+    else if (childReply) detail = 'A sub-agent needs you';
     else if (bucket === 'working') detail = running[running.length - 1]?.status ?? 'Working';
     else if (bucket === 'needsYou') detail = 'Waiting for your reply';
     else detail = a.seenActivity ? 'Turn finished' : 'Idle';
@@ -171,6 +190,7 @@ export function buildBoard(
       badge: a.badge,
       detail,
       endedAt: endedEntry?.endedAt,
+      ...(a.toolError && bucket !== 'ended' ? { toolError: a.toolError } : {}),
       ...(a.verdict ? { verdict: a.verdict } : {}),
       ...(a.rounds?.length ? { rounds: a.rounds } : {}),
       ...(a.tokens ? { tokens: a.tokens } : {}),
@@ -182,10 +202,17 @@ export function buildBoard(
         id: s.id,
         bucket,
         child: true,
+        parentAgentId: a.id,
+        parentToolId: s.parentToolId,
         selectable: true,
         label: s.label,
         badge: s.badge,
-        detail: s.permission ? 'Permission needed' : (s.activeStatus ?? 'Idle'),
+        detail: s.reply
+          ? REPLY_TEXT[s.reply]
+          : s.permission
+            ? 'Permission needed'
+            : (s.activeStatus ?? 'Idle'),
+        ...(s.toolError ? { toolError: s.toolError } : {}),
         ...(s.verdict ? { verdict: s.verdict } : {}),
         ...(s.tokens ? { tokens: s.tokens } : {}),
       });

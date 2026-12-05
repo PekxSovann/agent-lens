@@ -46,7 +46,7 @@ vi.mock('fs', async () => {
   };
 });
 
-const { areHooksInstalled, installHooks, uninstallHooks, copyHookScript } =
+const { areHooksInstalled, hooksLackReplies, installHooks, uninstallHooks, copyHookScript } =
   await import('../src/providers/hook/claude/claudeHookInstaller.js');
 const { CLAUDE_HOOK_EVENTS, SETTINGS_BACKUP_SUFFIX, SETTINGS_TMP_SUFFIX } =
   await import('../src/providers/hook/claude/constants.js');
@@ -62,6 +62,11 @@ function readSettings(): Record<string, unknown> {
 /** The command string our installer writes, for the current fake homedir. */
 function ourCommand(): string {
   return `node "${path.join(tmpBase, '.pixel-agents', 'hooks', 'claude-hook.js')}"`;
+}
+
+/** What install writes today: our script with the answer-cards flag. */
+function installedCommand(): string {
+  return `${ourCommand()} --replies`;
 }
 
 /** Every command string across every event, flattened. */
@@ -161,7 +166,46 @@ describe('claudeHookInstaller', () => {
 
     const hooks = readSettings().hooks as Record<string, unknown[]>;
     expect(Object.keys(hooks).sort()).toEqual([...CLAUDE_HOOK_EVENTS].sort());
-    expect(allCommands().filter((c) => c === ourCommand())).toHaveLength(CLAUDE_HOOK_EVENTS.length);
+    expect(allCommands().filter((c) => c === installedCommand())).toHaveLength(
+      CLAUDE_HOOK_EVENTS.length,
+    );
+  });
+
+  // 4d. Answer cards: --replies on every entry, and timeouts above the script's longest
+  //     wait on the two events that can wait; an old 5 s install is upgraded in place.
+  it('writes per-event timeouts with --replies and upgrades an old 5 s install', async () => {
+    const old = { matcher: '', hooks: [{ type: 'command', command: ourCommand(), timeout: 5 }] };
+    fs.writeFileSync(
+      settingsPathFor(),
+      JSON.stringify({ hooks: Object.fromEntries(CLAUDE_HOOK_EVENTS.map((e) => [e, [old]])) }),
+    );
+
+    await installHooks();
+
+    const hooks = readSettings().hooks as Record<
+      string,
+      Array<{ hooks: Array<{ command: string; timeout: number }> }>
+    >;
+    for (const event of CLAUDE_HOOK_EVENTS) {
+      expect(hooks[event]).toHaveLength(1);
+      expect(hooks[event][0].hooks).toEqual([
+        {
+          type: 'command',
+          command: installedCommand(),
+          timeout: event === 'PermissionRequest' ? 130 : event === 'PreToolUse' ? 300 : 5,
+        },
+      ]);
+    }
+    expect(areHooksInstalled()).toBe(true);
+  });
+
+  it('hooksLackReplies: true for an install from before answer cards, false after install', async () => {
+    expect(hooksLackReplies()).toBe(false); // nothing installed
+    const old = { matcher: '', hooks: [{ type: 'command', command: ourCommand(), timeout: 5 }] };
+    fs.writeFileSync(settingsPathFor(), JSON.stringify({ hooks: { Stop: [old] } }));
+    expect(hooksLackReplies()).toBe(true);
+    await installHooks();
+    expect(hooksLackReplies()).toBe(false);
   });
 
   // 5. uninstallHooks removes entries
@@ -907,7 +951,7 @@ describe('claudeHookInstaller', () => {
       )['Stop'];
       expect(stop[0]).toEqual(alias);
       expect(stop).toHaveLength(2);
-      expect(stop[1].hooks[0].command).toBe(ourCommand());
+      expect(stop[1].hooks[0].command).toBe(installedCommand());
     });
   });
 
@@ -959,9 +1003,13 @@ describe('claudeHookInstaller', () => {
     expect(after['UserPromptSubmit'][0].hooks.map((h) => h.command)).toEqual([theirCommand]);
     // Every installed event still carries exactly one of ours.
     for (const event of CLAUDE_HOOK_EVENTS) {
-      expect(after[event].flatMap((e) => e.hooks.map((h) => h.command))).toEqual([ourCommand()]);
+      expect(after[event].flatMap((e) => e.hooks.map((h) => h.command))).toEqual([
+        installedCommand(),
+      ]);
     }
-    expect(allCommands().filter((c) => c === ourCommand())).toHaveLength(CLAUDE_HOOK_EVENTS.length);
+    expect(allCommands().filter((c) => c === installedCommand())).toHaveLength(
+      CLAUDE_HOOK_EVENTS.length,
+    );
   });
 
   // 9. copyHookScript copies file

@@ -23,7 +23,20 @@ export type AgentEvent =
        *  sub-agent characters for teammate spawns. */
       runInBackground?: boolean;
     }
-  | { kind: 'toolEnd'; toolId: string }
+  | {
+      kind: 'toolEnd';
+      toolId: string;
+      /** The tool call failed (Claude: PostToolUseFailure, not an interrupt). */
+      failure?: {
+        toolName: string;
+        /** The failed call's id (Claude: tool_use_id), when named. */
+        toolUseId?: string;
+        /** What the tool reported, raw: the handler redacts and cuts it. */
+        error?: string;
+        /** Set when it failed inside a sub-agent (Claude: agent_type with agent_id). */
+        subagentType?: string;
+      };
+    }
   | {
       kind: 'turnEnd';
       /** True when the turn ended because the agent went idle waiting on the

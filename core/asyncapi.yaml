@@ -107,6 +107,11 @@ components:
         - $ref: '#/components/schemas/ReviewVerdict'
         - $ref: '#/components/schemas/ReviewRounds'
         - $ref: '#/components/schemas/TeamSetup'
+        # Failed tool calls (PostToolUseFailure)
+        - $ref: '#/components/schemas/AgentToolError'
+        # Answer cards (--allow-control only)
+        - $ref: '#/components/schemas/ReplyPending'
+        - $ref: '#/components/schemas/ReplyResolved'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
         - $ref: '#/components/schemas/AgentTokens'
@@ -186,6 +191,9 @@ components:
         - $ref: '#/components/schemas/RequestDiagnostics'
         - $ref: '#/components/schemas/RequestTeamSetup'
         - $ref: '#/components/schemas/SaveTeamConfig'
+        - $ref: '#/components/schemas/ReplyAnswer'
+        - $ref: '#/components/schemas/ReplyRelease'
+        - $ref: '#/components/schemas/ReplyPresence'
       discriminator: type
 
     # ── Server message variants ────────────────────────────────────
@@ -1681,6 +1689,114 @@ components:
       type: string
       enum: [pass, fail]
 
+    AgentToolError:
+      description: |
+        A tool call of agent `id` failed (Claude's PostToolUseFailure, not an
+        interrupt). With `parentToolId` it failed inside the sub-agent that tool
+        spawned. `error` is the redacted first line of what the tool reported,
+        cut to 200 characters. The office shows it until the agent's next tool
+        start or turn end.
+      type: object
+      additionalProperties: false
+      required: [type, id, toolName]
+      properties:
+        type:
+          const: agentToolError
+        id:
+          type: integer
+        parentToolId:
+          type: string
+        toolName:
+          type: string
+        toolUseId:
+          type: string
+          description: The failed call's tool id, when the hook names it (its late start must not clear the mark).
+        error:
+          type: string
+
+    ReplyPending:
+      description: |
+        A hook is holding a permission prompt (`kind: permission`) or an
+        AskUserQuestion (`kind: question`) open for the owner to answer from the
+        office. Only with --allow-control, only to tokened sockets, resent on
+        connect. `input` is the tool input, redacted, as indented JSON. `exact`
+        is true only when that text is exactly what will run (nothing redacted
+        or cut, no hidden characters): Allow needs it, and the server enforces it.
+      type: object
+      additionalProperties: false
+      required: [type, id, agentId, kind, exact, expiresAt]
+      properties:
+        type:
+          const: replyPending
+        id:
+          type: string
+        agentId:
+          type: integer
+        parentToolId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ReplyKind'
+        tool:
+          type: string
+        input:
+          type: string
+        exact:
+          type: boolean
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReplyQuestion'
+        expiresAt:
+          type: integer
+          description: When the hook gives up and the terminal asks instead (ms since the epoch).
+
+    ReplyKind:
+      type: string
+      enum: [permission, question]
+
+    ReplyQuestion:
+      type: object
+      additionalProperties: false
+      required: [question, multiSelect, options]
+      properties:
+        question:
+          type: string
+        header:
+          type: string
+        multiSelect:
+          type: boolean
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReplyOption'
+
+    ReplyOption:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label:
+          type: string
+        description:
+          type: string
+
+    ReplyResolved:
+      description: A pending reply is gone (answered, timed out, handed back to the terminal, or cancelled by Claude Code).
+      type: object
+      additionalProperties: false
+      required: [type, id, outcome]
+      properties:
+        type:
+          const: replyResolved
+        id:
+          type: string
+        outcome:
+          $ref: '#/components/schemas/ReplyOutcome'
+
+    ReplyOutcome:
+      type: string
+      enum: [delivered, timed-out, released, cancelled]
+
     ReviewRounds:
       description: |
         How many times lead `id` sent work to `reviewer` (a sub-agent type or
@@ -1827,6 +1943,68 @@ components:
             type: array
             items:
               type: string
+
+    ReplyAnswer:
+      description: |
+        The owner's answer to a pending reply. Permission: `behavior` (allow
+        once, or deny with an optional `message`). Question: `answers`, one per
+        question in order: `picks` (option indices, never labels: a shown label may
+        be redacted) and `texts` (the owner's own words: an edited pick or "Other").
+        One in all on a single-select question. Needs --allow-control.
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type:
+          const: replyAnswer
+        id:
+          type: string
+        behavior:
+          $ref: '#/components/schemas/ReplyBehavior'
+        message:
+          type: string
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReplyQuestionAnswer'
+
+    ReplyQuestionAnswer:
+      type: object
+      additionalProperties: false
+      required: [picks, texts]
+      properties:
+        picks:
+          type: array
+          items:
+            type: integer
+        texts:
+          type: array
+          items:
+            type: string
+
+    ReplyBehavior:
+      type: string
+      enum: [allow, deny]
+
+    ReplyRelease:
+      description: '"Answer in the terminal": the hook returns no decision at once. Needs --allow-control.'
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type:
+          const: replyRelease
+        id:
+          type: string
+
+    ReplyPresence:
+      description: Heartbeat from a visible tokened office tab. Hooks only wait for an answer while one arrived in the last 45 s. Needs --allow-control.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: replyPresence
 
     SaveCardOrder:
       description: Persist a reordered agent-card list (agent ids, first card first).

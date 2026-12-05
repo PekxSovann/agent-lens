@@ -30,6 +30,9 @@ export type ServerMessage =
   | ReviewVerdict
   | ReviewRounds
   | TeamSetup
+  | AgentToolError
+  | ReplyPending
+  | ReplyResolved
   | AgentContextUsage
   | AgentTokens
   | LayoutLoaded
@@ -99,7 +102,10 @@ export type ClientMessage =
   | ResumeConversation
   | RequestDiagnostics
   | RequestTeamSetup
-  | SaveTeamConfig;
+  | SaveTeamConfig
+  | ReplyAnswer
+  | ReplyRelease
+  | ReplyPresence;
 
 export interface ProviderCapabilities {
   type: 'providerCapabilities';
@@ -315,6 +321,50 @@ export interface TeamConfig {
   roles: Record<string, AgentRole>;
   leadTeam?: string;
 }
+
+export interface AgentToolError {
+  type: 'agentToolError';
+  id: number;
+  parentToolId?: string;
+  toolName: string;
+  toolUseId?: string;
+  error?: string;
+}
+
+export interface ReplyPending {
+  type: 'replyPending';
+  id: string;
+  agentId: number;
+  parentToolId?: string;
+  kind: ReplyKind;
+  tool?: string;
+  input?: string;
+  exact: boolean;
+  questions?: ReplyQuestion[];
+  expiresAt: number;
+}
+
+export type ReplyKind = 'permission' | 'question';
+
+export interface ReplyQuestion {
+  question: string;
+  header?: string;
+  multiSelect: boolean;
+  options: ReplyOption[];
+}
+
+export interface ReplyOption {
+  label: string;
+  description?: string;
+}
+
+export interface ReplyResolved {
+  type: 'replyResolved';
+  id: string;
+  outcome: ReplyOutcome;
+}
+
+export type ReplyOutcome = 'delivered' | 'timed-out' | 'released' | 'cancelled';
 
 export interface AgentContextUsage {
   type: 'agentContextUsage';
@@ -840,4 +890,28 @@ export interface SaveTeamConfig {
   type: 'saveTeamConfig';
   directoryPath: string;
   config: TeamConfig;
+}
+
+export interface ReplyAnswer {
+  type: 'replyAnswer';
+  id: string;
+  behavior?: ReplyBehavior;
+  message?: string;
+  answers?: ReplyQuestionAnswer[];
+}
+
+export type ReplyBehavior = 'allow' | 'deny';
+
+export interface ReplyQuestionAnswer {
+  picks: number[];
+  texts: string[];
+}
+
+export interface ReplyRelease {
+  type: 'replyRelease';
+  id: string;
+}
+
+export interface ReplyPresence {
+  type: 'replyPresence';
 }

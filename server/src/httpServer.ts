@@ -26,6 +26,7 @@ import { applyReportedContext } from './contextUsage.js';
 import type { EndedAgents } from './endedAgents.js';
 import type { OfficeTeams } from './officeTeams.js';
 import { hookProviderById } from './providers/index.js';
+import { CONTROL_BROADCAST_TYPES, MAX_REPLY_BODY, Replies } from './replies.js';
 import { registerTerminalRoutes } from './terminal/terminalRoutes.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import type { AgentState } from './types.js';
@@ -137,9 +138,17 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
   const allowedHostnames = privilegedHostnames(host, options.allowedHosts ?? []);
 
   registerHealthRoute(app, options.token);
+  // Answer cards exist only on a standalone server started with --allow-control.
+  const replies =
+    !options.embedded && options.allowControl === true ? new Replies(options.store) : undefined;
+  if (replies) {
+    registerReplyRoute(app, options.token, replies);
+    // Before the listener closes: hand every held prompt back to its terminal.
+    app.addHook('preClose', async () => replies.dispose());
+  }
   registerHookRoute(app, options);
   registerUsageRoute(app, options);
-  registerWebSocketRoute(app, options, allowedHostnames);
+  registerWebSocketRoute(app, options, allowedHostnames, replies);
   registerTerminalRoutes(app, {
     token: options.token,
     allowedHostnames,
@@ -199,6 +208,30 @@ function registerHookRoute(app: FastifyInstance, options: HttpServerOptions): vo
   );
 }
 
+// ── Answer cards ───────────────────────────────────────────────
+
+/** claude-hook.js --replies: hold a permission prompt or AskUserQuestion until the
+ *  owner answers from the office (replies.ts). 204 = no decision, at once unless an
+ *  office is present. */
+function registerReplyRoute(app: FastifyInstance, token: string, replies: Replies): void {
+  app.post<{ Body: Record<string, unknown> }>(
+    `${HOOK_API_PREFIX}/claude/reply`,
+    { preHandler: bearerAuth(token), bodyLimit: MAX_REPLY_BODY },
+    async (request, reply) => {
+      const body = request.body;
+      if (!body || typeof body !== 'object' || !replies.online()) return reply.code(204).send();
+      // The hook gave up (Claude Code's own timeout, Esc, exit): nobody can receive an answer.
+      const aborted = new AbortController();
+      reply.raw.on('close', () => {
+        if (!reply.raw.writableEnded) aborted.abort();
+      });
+      const out = await replies.handleHook(body, aborted.signal);
+      if (aborted.signal.aborted) return reply;
+      return out ? reply.code(200).send(out) : reply.code(204).send();
+    },
+  );
+}
+
 // ── Usage reports ──────────────────────────────────────────────
 
 /** A provider's usage bridge reports the account's plan limits here. Stored,
@@ -234,6 +267,7 @@ function registerWebSocketRoute(
   app: FastifyInstance,
   options: HttpServerOptions,
   allowedHostnames: ReadonlySet<string>,
+  replies: Replies | undefined,
 ): void {
   app.get('/ws', { websocket: true }, (socket, request) => {
     // CONNECTION gate. Embedded (VS Code) requires the Bearer token.
@@ -297,6 +331,8 @@ function registerWebSocketRoute(
     const onBroadcast = (message: Record<string, unknown>) => {
       // The operator's account usage is not for read-only viewers.
       if (!privileged && PRIVILEGED_BROADCAST_TYPES.has(String(message.type))) return;
+      // Answer cards: only tokened sockets of a control-allowed server (never viewers).
+      if (!(privileged && replies) && CONTROL_BROADCAST_TYPES.has(String(message.type))) return;
       safeSend(socket, message);
     };
 
@@ -324,6 +360,7 @@ function registerWebSocketRoute(
           officeTeams: options.officeTeams,
           endedAgents: options.endedAgents,
           challenges: options.challenges,
+          replies,
         });
       } catch {
         // Malformed JSON, ignore

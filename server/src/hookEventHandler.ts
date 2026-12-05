@@ -11,6 +11,8 @@ import { getChallengeListener, notifyBackgroundAgentCompleted } from './transcri
 import type { AgentState } from './types.js';
 
 const debug = process.env.PIXEL_AGENTS_DEBUG !== '0';
+/** A failed tool's error line (and name) on the wire are cut to this. */
+const TOOL_ERROR_MAX_CHARS = 200;
 
 /** Normalized hook event received from any provider's hook script via the HTTP server. */
 export interface HookEvent {
@@ -331,9 +333,9 @@ export class HookEventHandler {
       case 'toolStart':
         return this.handlePreToolUse(normEvent, agent, agentId);
       case 'toolEnd':
-        // Both PostToolUse and PostToolUseFailure normalize to toolEnd. Distinguishing
-        // them inside handlers would require extra info; the existing behavior was
-        // identical for both (agentToolDone + clear currentHookToolId), so one branch suffices.
+        // Both PostToolUse and PostToolUseFailure normalize to toolEnd; a failure
+        // also carries `failure`, shown as an error marker (agentToolError).
+        if (normEvent.failure) this.reportToolFailure(normEvent.failure, agent, agentId);
         return this.handlePostToolUse(agent, agentId);
       case 'subagentStart':
         return this.provider.team ? this.handleSubagentStart(event, agent, agentId) : undefined;
@@ -479,6 +481,32 @@ export class HookEventHandler {
       agent.currentHookToolId = undefined;
       agent.currentHookToolName = undefined;
     }
+  }
+
+  /** A failed tool call: the office marks the agent (or its sub-agent) until its next
+   *  tool or turn end. Only the error's first line, redacted (broadcast pass) and cut. */
+  private reportToolFailure(
+    failure: NonNullable<Extract<AgentEvent, { kind: 'toolEnd' }>['failure']>,
+    agent: AgentState,
+    agentId: number,
+  ): void {
+    if (hasInlineTeammates(agentId, this.agents)) return; // can't tell whose it was
+    const type = failure.subagentType;
+    const parentToolId =
+      type === undefined
+        ? undefined
+        : [...agent.activeSubagentToolNames].find(([, names]) =>
+            [...names.values()].includes(type),
+          )?.[0];
+    const error = failure.error?.split('\n', 1)[0].trim().slice(0, TOOL_ERROR_MAX_CHARS);
+    this.agents.broadcast({
+      type: 'agentToolError',
+      id: agentId,
+      ...(parentToolId ? { parentToolId } : {}),
+      toolName: failure.toolName.slice(0, TOOL_ERROR_MAX_CHARS),
+      ...(failure.toolUseId ? { toolUseId: failure.toolUseId.slice(0, TOOL_ERROR_MAX_CHARS) } : {}),
+      ...(error ? { error } : {}),
+    });
   }
 
   // NOTE: PostToolUseFailure used to have its own handler. The behavior was identical

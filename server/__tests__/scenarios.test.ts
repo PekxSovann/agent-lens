@@ -370,7 +370,7 @@ describe('scenario replays (hook route -> tokened office client)', () => {
     expect(last('agentStatus')).toMatchObject({ status: 'waiting', awaitingInput: false });
   });
 
-  it('4. a failing tool call (PostToolUseFailure) finishes the tool; no error state exists', async () => {
+  it('4. a failing tool call (PostToolUseFailure) marks the agent, or its sub-agent, as failed', async () => {
     const sid = 'sess-failure';
     const lead = await startSession(sid);
     await hook({
@@ -385,19 +385,54 @@ describe('scenario replays (hook route -> tokened office client)', () => {
       hook_event_name: 'PostToolUseFailure',
       session_id: sid,
       tool_name: 'Bash',
-      error: 'Command failed with exit code 1',
+      tool_use_id: 'toolu_failed',
+      error: `Exit code 1\nnpm ERR! auth token=${FAKE_SECRET} rejected`,
+      is_interrupt: false,
     });
     await settle();
+    // The tool still finishes, and the failure is told apart from a success.
     expect(last('agentToolDone')).toEqual({
       type: 'agentToolDone',
       id: lead,
       toolId: start.toolId,
     });
-    // Gap: nothing marks the failure (same message as a success).
-    expect(received.some((m) => /error|fail/i.test(m.type))).toBe(false);
+    expect(last('agentToolError')).toEqual({
+      type: 'agentToolError',
+      id: lead,
+      toolName: 'Bash',
+      toolUseId: 'toolu_failed',
+      error: 'Exit code 1', // first line only
+    });
 
+    // Inside a sub-agent (agent_id + agent_type): on that sub-agent, with the error redacted.
+    await spawn(sid, lead, 'toolu_sub', 'backend-dev');
+    await hook({
+      hook_event_name: 'PostToolUseFailure',
+      session_id: sid,
+      agent_id: 'agent-123',
+      agent_type: 'backend-dev',
+      tool_name: 'Read',
+      error: `token=${FAKE_SECRET} file not found`,
+    });
+    // An interrupt is the owner stopping it: no mark.
+    await hook({
+      hook_event_name: 'PostToolUseFailure',
+      session_id: sid,
+      tool_name: 'Bash',
+      error: 'Interrupted',
+      is_interrupt: true,
+    });
+    await settle();
+    const errors = ofType('agentToolError');
+    expect(errors).toHaveLength(2);
+    expect(errors[1]).toMatchObject({ id: lead, parentToolId: 'toolu_sub', toolName: 'Read' });
+    expect(errors[1].error).toContain('[redacted]');
+    expect(JSON.stringify(received)).not.toContain(FAKE_SECRET);
+
+    await finish(sid, lead, 'toolu_sub', 'backend-dev', 'ok');
     await hook({ hook_event_name: 'Stop', session_id: sid });
     await settle();
+    // The turn end the office clears the marks on.
     expect(last('agentStatus')).toMatchObject({ id: lead, status: 'waiting' });
   });
 

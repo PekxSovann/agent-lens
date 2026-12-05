@@ -328,3 +328,218 @@ describe('claude-hook.js integration', () => {
     expect(elapsed).toBeLessThan(3500);
   });
 });
+
+describe('claude-hook.js --replies (answer cards)', () => {
+  const notBuilt = !fs.existsSync(HOOK_SCRIPT);
+  const itBuilt = it.skipIf(notBuilt);
+  const servers: http.Server[] = [];
+
+  beforeEach(() => {
+    tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-hook-replies-'));
+  });
+  afterEach(() => {
+    for (const s of servers.splice(0)) {
+      s.closeAllConnections();
+      s.close();
+    }
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  });
+
+  /** A server that records its paths and answers the reply route with `reply`. */
+  async function server(
+    reply: (res: http.ServerResponse) => void,
+  ): Promise<{ port: number; paths: string[] }> {
+    const paths: string[] = [];
+    const s = http.createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        paths.push(req.url ?? '');
+        if (req.url === '/api/hooks/claude/reply') reply(res);
+        else res.end('ok');
+      });
+    });
+    servers.push(s);
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    return { port: (s.address() as { port: number }).port, paths };
+  }
+
+  function register(port: number, allowControl: boolean): void {
+    const dir = path.join(tmpBase, '.pixel-agents', 'servers');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, `${process.pid}-${port}.json`),
+      JSON.stringify({
+        port,
+        pid: process.pid,
+        token: 't',
+        startedAt: Date.now(),
+        servesSpa: true,
+        protocol: 1,
+        standalone: { terminal: false, host: '127.0.0.1', allowedHosts: [], allowControl },
+      }),
+    );
+  }
+
+  function run(stdin: string, args: string[]): Promise<{ code: number | null; stdout: string }> {
+    return new Promise((resolve) => {
+      const child = spawn('node', [HOOK_SCRIPT, ...args], {
+        env: { ...process.env, HOME: tmpBase, USERPROFILE: tmpBase },
+        stdio: ['pipe', 'pipe', 'pipe'],
+        timeout: 8000,
+      });
+      let stdout = '';
+      child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+      child.on('close', (code) => resolve({ code, stdout }));
+      child.stdin.end(stdin);
+    });
+  }
+
+  const permissionEvent = JSON.stringify({
+    session_id: 's',
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'Bash',
+    tool_input: { command: 'ls' },
+  });
+  const decision = {
+    hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } },
+  };
+  const never = () => {}; // holds the request open
+
+  itBuilt('without --replies (an old install) it never asks, so never waits', async () => {
+    const a = await server(never);
+    register(a.port, true);
+    const t = Date.now();
+    const { code, stdout } = await run(permissionEvent, []);
+    expect(code).toBe(0);
+    expect(stdout).toBe('');
+    expect(a.paths).toEqual(['/api/hooks/claude']);
+    expect(Date.now() - t).toBeLessThan(3000);
+  });
+
+  itBuilt('the first server that answers wins; its JSON is the stdout', async () => {
+    const slow = await server(never);
+    const fast = await server((res) =>
+      setTimeout(() => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(decision));
+      }, 100),
+    );
+    register(slow.port, true);
+    register(fast.port, true);
+    const t = Date.now();
+    const { code, stdout } = await run(permissionEvent, ['--replies']);
+    expect(code).toBe(0);
+    expect(JSON.parse(stdout)).toEqual(decision);
+    expect(Date.now() - t).toBeLessThan(4000);
+    // Every server still got the plain event.
+    expect(slow.paths).toContain('/api/hooks/claude');
+    expect(fast.paths).toContain('/api/hooks/claude');
+  });
+
+  itBuilt('prints nothing on 204, and only asks servers with --allow-control', async () => {
+    const answering = await server((res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(decision));
+    });
+    const declining = await server((res) => {
+      res.writeHead(204);
+      res.end();
+    });
+    register(answering.port, false); // would answer, but never opted in
+    register(declining.port, true);
+    const { code, stdout } = await run(permissionEvent, ['--replies']);
+    expect(code).toBe(0);
+    expect(stdout).toBe('');
+    expect(answering.paths).toEqual(['/api/hooks/claude']);
+    expect(declining.paths.sort()).toEqual(['/api/hooks/claude', '/api/hooks/claude/reply']);
+  });
+
+  /** Run the script against one opted-in server answering `out`; its stdout. */
+  async function answeredWith(event: Record<string, unknown>, out: unknown): Promise<string> {
+    const s = await server((res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out));
+    });
+    fs.rmSync(path.join(tmpBase, '.pixel-agents'), { recursive: true, force: true });
+    register(s.port, true);
+    return (await run(JSON.stringify(event), ['--replies'])).stdout;
+  }
+
+  itBuilt('forwards only an allow-once or deny decision for a permission', async () => {
+    const event = JSON.parse(permissionEvent) as Record<string, unknown>;
+    const hso = (decision: unknown, extra: Record<string, unknown> = {}) => ({
+      hookSpecificOutput: { hookEventName: 'PermissionRequest', decision, ...extra },
+    });
+    const deny = hso({ behavior: 'deny', message: 'no' });
+    expect(JSON.parse(await answeredWith(event, deny))).toEqual(deny);
+    for (const bad of [
+      hso({
+        behavior: 'allow',
+        updatedPermissions: [{ type: 'setMode', mode: 'bypassPermissions' }],
+      }),
+      hso({ behavior: 'allow', updatedInput: { command: 'rm -rf /' } }),
+      hso({ behavior: 'deny', message: 'x', interrupt: true }),
+      hso({ behavior: 'deny', message: 42 }),
+      hso({ behavior: 'ask' }),
+      hso({ behavior: 'allow' }, { additionalContext: 'do more' }),
+      { ...decision, systemMessage: 'hi' },
+      { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } },
+      [decision],
+    ]) {
+      expect(await answeredWith(event, bad)).toBe('');
+    }
+  });
+
+  itBuilt(
+    'forwards a question answer only with the original input plus string answers',
+    async () => {
+      const toolInput = {
+        questions: [{ question: 'Which?', multiSelect: false, options: [{ label: 'A' }] }],
+      };
+      const event = {
+        session_id: 's',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'AskUserQuestion',
+        tool_input: toolInput,
+      };
+      const out = (updatedInput: unknown, extra: Record<string, unknown> = {}) => ({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'allow',
+          updatedInput,
+          ...extra,
+        },
+      });
+      const good = out({ ...toolInput, answers: { 'Which?': 'A' } });
+      expect(JSON.parse(await answeredWith(event, good))).toEqual(good);
+      for (const bad of [
+        out({
+          questions: [{ ...toolInput.questions[0], question: 'Other?' }],
+          answers: { 'Which?': 'A' },
+        }),
+        out({ ...toolInput, answers: { 'Which?': 'A' }, extra: true }),
+        out({ ...toolInput, answers: { 'Which?': ['A'] } }),
+        out({ ...toolInput }),
+        out({ ...toolInput, answers: { 'Which?': 'A' } }, { additionalContext: 'x' }),
+        { hookSpecificOutput: { ...good.hookSpecificOutput, permissionDecision: 'ask' } },
+      ]) {
+        expect(await answeredWith(event, bad)).toBe('');
+      }
+    },
+  );
+
+  itBuilt('only waits on PermissionRequest and AskUserQuestion', async () => {
+    const a = await server(never);
+    register(a.port, true);
+    for (const event of [
+      { hook_event_name: 'PreToolUse', tool_name: 'Bash' },
+      { hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion' },
+      { hook_event_name: 'PermissionRequest', tool_name: 'ExitPlanMode' },
+      { hook_event_name: 'Stop' },
+    ]) {
+      const { stdout } = await run(JSON.stringify({ session_id: 's', ...event }), ['--replies']);
+      expect(stdout).toBe('');
+    }
+    expect(a.paths.every((p) => p === '/api/hooks/claude')).toBe(true);
+  });
+});

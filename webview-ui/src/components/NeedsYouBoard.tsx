@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type { ReplyPending } from '../../../core/src/messages.js';
 import { STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
 import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
 import {
@@ -12,6 +13,8 @@ import {
   tokensLabel,
   totalTokens,
 } from './board.js';
+import { cardsByRow, toolErrorLabel, toolErrorText } from './replies.js';
+import { ReplyCard, type ReplyCardAction } from './ReplyCard.js';
 import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
 
@@ -31,6 +34,9 @@ interface NeedsYouBoardProps {
   /** Board option: token counts next to the office badges (persisted). */
   showTokens: boolean;
   onShowTokensChange: (show: boolean) => void;
+  /** Answer cards (only a tokened office of a --allow-control server gets any). */
+  replyCards?: ReplyPending[];
+  onReplyAction?: (action: ReplyCardAction) => void;
 }
 
 const SECTION_TEXT: Record<BoardBucket, string> = {
@@ -54,6 +60,8 @@ export function NeedsYouBoard({
   tokenTotals: totals,
   showTokens,
   onShowTokensChange,
+  replyCards = [],
+  onReplyAction,
 }: NeedsYouBoardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -74,7 +82,23 @@ export function NeedsYouBoard({
 
   const needing = sections.needsYou.filter((r) => !r.child);
   const n = needing.length;
-  const announce = n === 0 ? '' : `${n} ${n === 1 ? 'agent needs' : 'agents need'} you`;
+  const cards = cardsByRow(Object.values(sections).flat(), replyCards);
+  const c = [...cards.values()].reduce((sum, list) => sum + list.length, 0);
+  const rowLabel = new Map(
+    Object.values(sections)
+      .flat()
+      .map((r) => [r.key, r.label]),
+  );
+  const announce =
+    n === 0
+      ? ''
+      : `${n} ${n === 1 ? 'agent needs' : 'agents need'} you` +
+        (c > 0 ? `, ${c} ${c === 1 ? 'card' : 'cards'} to answer on the board` : '');
+  const onAction = (action: ReplyCardAction) => {
+    onReplyAction?.(action);
+    // The card goes away once the server confirms: keep focus in the board.
+    panelRef.current?.focus();
+  };
   const ended = sections.ended.filter((r) => !cleared.has(r.key));
 
   const close = () => {
@@ -117,6 +141,7 @@ export function NeedsYouBoard({
           <span className="inline-flex items-center gap-6">
             <PixelIcon name="warning" />
             {n} need{n === 1 ? 's' : ''} you
+            {c > 0 && ` · ${c} to answer`}
           </span>
         </Button>
       )}
@@ -192,6 +217,17 @@ export function NeedsYouBoard({
                           since={formatSince(sinceOf(row), now)}
                           onSelect={onSelect}
                         />
+                        {onReplyAction &&
+                          cards
+                            .get(row.key)
+                            ?.map((card) => (
+                              <ReplyCard
+                                key={card.id}
+                                card={card}
+                                who={rowLabel.get(row.key) ?? 'An agent'}
+                                onAction={onAction}
+                              />
+                            ))}
                       </li>
                     ))}
                   </ul>
@@ -225,6 +261,17 @@ function BoardRowView({
         <span className="ml-auto text-xs text-text-muted shrink-0">{since}</span>
       </span>
       <span className="block text-sm text-text-muted truncate">{row.detail}</span>
+      {row.toolError && (
+        <span
+          className="block text-sm truncate text-status-permission"
+          title={toolErrorLabel(row.toolError)}
+          data-testid="board-tool-error"
+        >
+          <span aria-hidden="true">⚠ {toolErrorText(row.toolError)}</span>
+          {row.toolError.error && <span aria-hidden="true">: {row.toolError.error}</span>}
+          <span className="sr-only">{toolErrorLabel(row.toolError)}</span>
+        </span>
+      )}
       {row.tokens && (
         <span
           className="block text-xs text-text-muted truncate"

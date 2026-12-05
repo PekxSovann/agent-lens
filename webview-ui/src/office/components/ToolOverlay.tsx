@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 
 import type { TokenCounts } from '../../../../core/src/messages.js';
 import { formatTokens, tokensLabel, totalTokens } from '../../components/board.js';
+import { toolErrorLabel, type ToolErrors, toolErrorText } from '../../components/replies.js';
 import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import {
@@ -72,6 +73,8 @@ interface ToolOverlayProps {
   reviewRounds: Record<number, Record<string, number>>;
   /** Token totals by badgeKey, only while the board's "Show tokens" is on. */
   agentTokens?: Record<string, TokenCounts>;
+  /** Failed tool calls by badgeKey (agentToolError), until the next tool or turn end. */
+  toolErrors?: ToolErrors;
 }
 
 /** Derive a short human-readable activity string from tools/status */
@@ -141,6 +144,7 @@ export function ToolOverlay({
   reviewStamps,
   reviewRounds,
   agentTokens,
+  toolErrors,
 }: ToolOverlayProps) {
   // The frame's time (ms epoch): re-renders every frame, and times the review stamps.
   const [now, setNow] = useState(0);
@@ -239,9 +243,10 @@ export function ToolOverlay({
         const shownStamp = stamp && stamp.until > now ? stamp : undefined;
         const rounds = isSub ? [] : roundsFor(id, reviewRounds);
         const tokens = agentTokens?.[ownKey];
+        const toolError = toolErrors?.[ownKey];
         // At the feet, always shown: the role badge (role text + office team name on the
         // team's colour, never the colour alone), then a review stamp and round chips.
-        const badgeNode = (look || shownStamp || rounds.length > 0 || tokens) && (
+        const badgeNode = (look || shownStamp || rounds.length > 0 || tokens || toolError) && (
           <div
             className="absolute -translate-x-1/2 pointer-events-none flex flex-col items-center gap-2 leading-none whitespace-nowrap"
             style={{
@@ -284,6 +289,23 @@ export function ToolOverlay({
               >
                 <span aria-hidden="true">{stampText(shownStamp)}</span>
                 <span className="sr-only">{stampLabel(shownStamp)}</span>
+              </div>
+            )}
+            {toolError && (
+              // Icon + words, never the colour alone; the error line is the tooltip.
+              <div
+                className="px-3 pb-2 pointer-events-auto"
+                style={{
+                  background: ROUND_CHIP_WARN_FILL,
+                  color: BADGE_TEXT_DARK,
+                  border: `2px solid ${BADGE_OUTLINE_COLOR}`,
+                }}
+                title={toolErrorLabel(toolError)}
+                data-testid="tool-error"
+                data-agent-id={id}
+              >
+                <span aria-hidden="true">⚠ {toolErrorText(toolError)}</span>
+                <span className="sr-only">{toolErrorLabel(toolError)}</span>
               </div>
             )}
             {rounds.map((r) => (

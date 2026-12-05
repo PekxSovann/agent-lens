@@ -30,16 +30,16 @@ To remove it: **Settings → Instant Detection (Hooks)** off. By hand: delete th
 
 ### Flags
 
-| Flag                    | What it does                                                                                                                             |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `--port, -p <n>`        | Port to listen on (default: a free one, so the URL changes each run).                                                                    |
-| `--host <addr>`         | Address to bind (default `127.0.0.1`). Anything else exposes the office to your network; prefer `--allowed-host` behind Tailscale Serve. |
-| `--allowed-host <name>` | Also accept this host name, e.g. your Tailscale name. Repeatable.                                                                        |
-| `--no-terminal`         | No embedded terminal: agents can't be launched from the browser.                                                                         |
-| `--allow-control`       | Let the tokened browser launch, resume and close agents, use the terminal and skip-permissions mode. **Off by default.**                 |
-| `--public-view`         | Let browsers **without** the token watch (read-only). Off by default: every connection needs the token.                                  |
-| `--rotate-token`        | Replace the token. Every old URL and bookmark stops working.                                                                             |
-| `--help`                | List the flags.                                                                                                                          |
+| Flag                    | What it does                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--port, -p <n>`        | Port to listen on (default: a free one, so the URL changes each run).                                                                                                                |
+| `--host <addr>`         | Address to bind (default `127.0.0.1`). Anything else exposes the office to your network; prefer `--allowed-host` behind Tailscale Serve.                                             |
+| `--allowed-host <name>` | Also accept this host name, e.g. your Tailscale name. Repeatable.                                                                                                                    |
+| `--no-terminal`         | No embedded terminal: agents can't be launched from the browser.                                                                                                                     |
+| `--allow-control`       | Let the tokened browser launch, resume and close agents, use the terminal and skip-permissions mode, and answer permission prompts and questions from the board. **Off by default.** |
+| `--public-view`         | Let browsers **without** the token watch (read-only). Off by default: every connection needs the token.                                                                              |
+| `--rotate-token`        | Replace the token. Every old URL and bookmark stops working.                                                                                                                         |
+| `--help`                | List the flags.                                                                                                                                                                      |
 
 ### Docker (optional, watch-only)
 
@@ -88,6 +88,7 @@ A team is a specialty: a name, a colour, its members (subagent types from `.clau
 - **Token.** Every page and WebSocket connection needs the `?token=` from the printed URL (kept in `~/.pixel-agents/standalone-token`, file mode 0600). Treat the URL as a secret. Host names other than localhost, the bind address and `--allowed-host` are refused. No CORS; `/api/health` shows the process id only with the token. Data files in `~/.pixel-agents` are 0600.
 - **Redaction.** API keys, tokens, passwords and similar secrets in hook payloads, tool labels and titles are replaced before anything is stored or sent to a browser, with a last pass on every broadcast.
 - **Local only.** The server listens on `127.0.0.1`. There is no hosted version and nothing is sent anywhere else.
+- **Answer cards** (`--allow-control` only). While a tokened office tab is open, visible and used (a click, key or mouse move) in the last 2 minutes, the hooks hold a permission prompt for up to 2 minutes, or an `AskUserQuestion` for up to about 5, so you can answer it from the Needs-you board: Allow once / Deny with a message, or pick options. **Allow** is offered only when the card shows the tool input exactly as it will run (nothing redacted or cut, no hidden characters), checked on the server; it never adds a permission rule. **Answer in the terminal** hands the prompt back at once; with no office open, or after the wait, Claude Code asks in the terminal as usual. Every outcome is logged to `~/.pixel-agents/replies-audit.jsonl` (0600). Viewers never see cards.
 - **Viewers** (`--public-view`, no token) see the office, agent names, redacted tool labels, teams and the board. They can't change anything and don't see your plan usage.
 
 ## Rolling it out to a team

@@ -4,6 +4,7 @@ import type {
   Directory,
   EndedAgent,
   HooksConsentRequest,
+  ReplyPending,
   TokenCounts,
 } from '../../../core/src/messages.js';
 import { handleCastMessage } from '../characters/castMessages.js';
@@ -11,6 +12,12 @@ import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { applyAgentTokens, dropAgentTokens } from '../components/board.js';
 import { cardOrderOf } from '../components/cardBar.js';
+import {
+  clearToolError,
+  clearToolErrorsOf,
+  type ToolErrors,
+  upsertCard,
+} from '../components/replies.js';
 import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
 import { badgeKey } from '../office/badge.js';
 import { dropStampsOf, type ReviewStamp, stampOf } from '../office/challenges.js';
@@ -116,6 +123,10 @@ interface ExtensionMessageState {
   reviewStamps: Record<string, ReviewStamp>;
   /** Review rounds per lead: reviewer → count. */
   reviewRounds: Record<number, Record<string, number>>;
+  /** Failed tool calls by badgeKey, until that agent's next tool or turn end. */
+  toolErrors: ToolErrors;
+  /** Answer cards waiting on the owner (--allow-control, tokened offices only). */
+  replyCards: ReplyPending[];
   /** Latch: true once an agent has had any activity (first tool or status). */
   agentSeenActivity: Record<number, boolean>;
   subagentTools: Record<number, Record<string, ToolActivity[]>>;
@@ -220,6 +231,8 @@ export function useExtensionMessages(
   const [endedAgents, setEndedAgents] = useState<EndedAgent[]>([]);
   const [reviewStamps, setReviewStamps] = useState<Record<string, ReviewStamp>>({});
   const [reviewRounds, setReviewRounds] = useState<Record<number, Record<string, number>>>({});
+  const [toolErrors, setToolErrors] = useState<ToolErrors>({});
+  const [replyCards, setReplyCards] = useState<ReplyPending[]>([]);
   const [permissionBubbles, setPermissionBubbles] = useState<Record<number, true>>({});
   const [agentSeenActivity, setAgentSeenActivity] = useState<Record<number, boolean>>({});
   const markSeenActivity = (id: number) =>
@@ -341,6 +354,8 @@ export function useExtensionMessages(
       setAgentSeenActivity((prev) => omitKey(prev, id));
       setReviewStamps((prev) => dropStampsOf(prev, id));
       setReviewRounds((prev) => omitKey(prev, id));
+      setToolErrors((prev) => clearToolErrorsOf(prev, id));
+      setReplyCards((prev) => prev.filter((c) => c.agentId !== id));
       setSubagentTools((prev) => omitKey(prev, id));
       // Remove all sub-agent characters belonging to this agent
       delete backgroundParentToolIdsRef.current[id];
@@ -366,6 +381,9 @@ export function useExtensionMessages(
       setAgentTools({});
       setAgentStatuses({});
       setAgentAwaitingInput({});
+      setToolErrors({});
+      // Cards still pending are resent on connect.
+      setReplyCards([]);
       backgroundParentToolIdsRef.current = {};
       for (const id of incoming) {
         os.setAgentTool(id, null);
@@ -532,6 +550,20 @@ export function useExtensionMessages(
       } else if (msg.type === 'reviewVerdict') {
         const stamp = stampOf(msg, os.characters.get(msg.id)?.agentName);
         setReviewStamps((prev) => ({ ...prev, [badgeKey(msg.id, msg.parentToolId)]: stamp }));
+      } else if (msg.type === 'agentToolError') {
+        const key = badgeKey(msg.id as number, msg.parentToolId as string | undefined);
+        setToolErrors((prev) => ({
+          ...prev,
+          [key]: {
+            toolName: msg.toolName as string,
+            error: msg.error as string | undefined,
+            toolUseId: msg.toolUseId as string | undefined,
+          },
+        }));
+      } else if (msg.type === 'replyPending') {
+        setReplyCards((prev) => upsertCard(prev, msg as ReplyPending));
+      } else if (msg.type === 'replyResolved') {
+        setReplyCards((prev) => prev.filter((c) => c.id !== msg.id));
       } else if (msg.type === 'reviewRounds') {
         const { id, reviewer, count } = msg;
         setReviewRounds((prev) => {
@@ -590,6 +622,7 @@ export function useExtensionMessages(
         const status = msg.status as string;
         const permissionActive = msg.permissionActive as boolean | undefined;
         markSeenActivity(id);
+        setToolErrors((prev) => clearToolError(prev, badgeKey(id), toolId));
         setAgentTools((prev) => {
           const list = prev[id] || [];
           if (list.some((t) => t.toolId === toolId)) return prev;
@@ -717,6 +750,7 @@ export function useExtensionMessages(
           });
         }
         if (status === 'waiting') {
+          setToolErrors((prev) => clearToolErrorsOf(prev, id)); // the turn ended
           os.showWaitingBubble(id, msg.awaitingInput === true); // replaces a permission bubble
           setPermissionBubbles((prev) => omitKey(prev, id));
           playDoneSound();
@@ -763,6 +797,9 @@ export function useExtensionMessages(
       } else if (msg.type === 'subagentToolStart') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
+        setToolErrors((prev) =>
+          clearToolError(prev, badgeKey(id, parentToolId), msg.toolId as string),
+        );
         const toolId = msg.toolId as string;
         const status = msg.status as string;
         setSubagentTools((prev) => {
@@ -815,6 +852,7 @@ export function useExtensionMessages(
       } else if (msg.type === 'subagentClear') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
+        setToolErrors((prev) => clearToolError(prev, badgeKey(id, parentToolId)));
         const clearedSub = os.getSubagentId(id, parentToolId);
         if (clearedSub !== null) setPermissionBubbles((prev) => omitKey(prev, clearedSub));
         os.forgetBadge(id, parentToolId);
@@ -1053,6 +1091,8 @@ export function useExtensionMessages(
     endedAgents,
     reviewStamps,
     reviewRounds,
+    toolErrors,
+    replyCards,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,

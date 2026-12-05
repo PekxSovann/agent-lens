@@ -47,6 +47,7 @@ import { applyConsentChoice } from './providers/hook/consentExecutor.js';
 import { hooksConsentRequest } from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage, recordCharacterUse } from './recentCharacters.js';
+import type { Replies } from './replies.js';
 import { launchStandaloneAgent } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { applyUsageBridgeChoice, usageSnapshotMessages } from './usageLimits.js';
@@ -112,6 +113,8 @@ export interface ClientMessageContext {
   endedAgents?: EndedAgents;
   /** Review verdicts and rounds (standalone). Absent = no stamps or round chips. */
   challenges?: Challenges;
+  /** Answer cards (standalone with --allow-control only). Absent = none. */
+  replies?: Replies;
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
@@ -238,6 +241,21 @@ export function handleClientMessage(
   switch (msg.type) {
     case 'webviewReady':
       handleWebviewReady(send, ctx);
+      break;
+
+    // Answer cards. Not in ALLOWED_WITHOUT_CONTROL, so only a privileged client of a
+    // control-allowed server gets here; replies.ts validates the answer itself.
+    case 'replyPresence':
+      ctx.replies?.presence();
+      break;
+    case 'replyAnswer':
+      if (ctx.replies && !ctx.replies.answer(msg)) {
+        // Gone (answered elsewhere, timed out) or refused (e.g. allow on an inexact input).
+        for (const m of ctx.replies.pendingMessages()) if (m.id === msg.id) send({ ...m });
+      }
+      break;
+    case 'replyRelease':
+      ctx.replies?.release(msg.id);
       break;
 
     case 'launchAgent': {
@@ -787,6 +805,9 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   }
 
   // 4a-ter. Usage bars: the operator's account usage, privileged clients only.
+  if (ctx.privileged && ctx.allowControl) {
+    for (const message of ctx.replies?.pendingMessages() ?? []) send({ ...message });
+  }
   if (ctx.privileged) {
     for (const message of usageSnapshotMessages()) send({ ...message });
   }
