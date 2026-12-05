@@ -17,7 +17,7 @@ interface MobileAgentBarProps {
    *  visible ×. App passes null on the office page, where no pane shows. */
   activeAgentId: number | null;
   onSelectAgent: (agentId: number) => void;
-  onCloseAgent: (agentId: number) => void;
+  onCloseAgent?: (agentId: number) => void;
   /** Launch into a Directory picked from the + card's drawer, wearing
    *  `palette` when the launch started from the roster. */
   onLaunchDirectory: (directory: Directory, palette?: number) => void;

@@ -38,7 +38,14 @@ export default [
     },
   },
   {
-    files: ['adapters/vscode/constants.ts'],
+    // Colour maths and its tests need colour literals.
+    files: [
+      'adapters/vscode/constants.ts',
+      'core/src/teamColors.ts',
+      'server/__tests__/teamColors.test.ts',
+      'server/__tests__/teamConfig.test.ts',
+      'server/__tests__/officeTeams.test.ts',
+    ],
     rules: {
       'pixel-agents/no-inline-colors': 'off',
     },

@@ -98,6 +98,9 @@ components:
         - $ref: '#/components/schemas/SubagentToolPermission'
         # Agent Teams
         - $ref: '#/components/schemas/AgentTeamInfo'
+        # Office teams + roles (agentoffice.config.json)
+        - $ref: '#/components/schemas/AgentBadge'
+        - $ref: '#/components/schemas/TeamSetup'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
         # Layout
@@ -173,6 +176,8 @@ components:
         - $ref: '#/components/schemas/SearchConversations'
         - $ref: '#/components/schemas/ResumeConversation'
         - $ref: '#/components/schemas/RequestDiagnostics'
+        - $ref: '#/components/schemas/RequestTeamSetup'
+        - $ref: '#/components/schemas/SaveTeamConfig'
       discriminator: type
 
     # ── Server message variants ────────────────────────────────────
@@ -392,6 +397,11 @@ components:
           type: string
         status:
           type: string
+        agentType:
+          type: string
+          description: |
+            The sub-agent's type (hook `agent_type`), when the SubagentStart hook
+            created it. The server resolves its office team and role from it.
 
     SubagentToolDone:
       description: Sub-agent finished a tool.
@@ -1176,6 +1186,13 @@ components:
           const: officeAccess
         readOnly:
           type: boolean
+        controlAllowed:
+          type: boolean
+          description: |
+            Whether this connection may act on agents (standalone
+            --allow-control; always true in VS Code). When false the client
+            hides what the server would refuse: Skip Permissions, adding an
+            asset directory, closing an agent. Absent = allowed.
 
     TerminalAvailability:
       description: >-
@@ -1528,6 +1545,89 @@ components:
         path:
           type: string
 
+    AgentBadge:
+      description: |
+        An agent's role and office team, resolved by the server from the
+        `agentoffice.config.json` of the agent's Directory. Sent before
+        `agentCreated` and `existingAgents` (the seat picker prefers the team's
+        Areas) and again when the config changes. With `parentToolId` it is
+        for the sub-agent that tool spawned, not for agent `id` itself.
+      type: object
+      additionalProperties: false
+      required: [type, id, role]
+      properties:
+        type:
+          const: agentBadge
+        id:
+          type: integer
+        parentToolId:
+          type: string
+        role:
+          $ref: '#/components/schemas/AgentRole'
+        team:
+          $ref: '#/components/schemas/OfficeTeam'
+
+    TeamSetup:
+      description: |
+        The Teams panel's data for one Directory, answered to the asker only
+        (`requestTeamSetup`, or `saveTeamConfig` with `saved` / `error`).
+        `candidates` are member names found in `.claude/agents/*.md` (the
+        Directory's and the user's) plus sub-agent types and teammate names seen
+        live. `problems` lists entries of the file on disk that were skipped.
+      type: object
+      additionalProperties: false
+      required: [type, directories, config, problems, candidates]
+      properties:
+        type:
+          const: teamSetup
+        directories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Directory'
+        directoryPath:
+          type: string
+        config:
+          $ref: '#/components/schemas/TeamConfig'
+        problems:
+          type: array
+          items:
+            type: string
+        candidates:
+          type: array
+          items:
+            type: string
+        saved:
+          type: boolean
+        error:
+          type: string
+
+    RequestTeamSetup:
+      description: Ask for the Teams panel's data for a Directory (default the first known).
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: requestTeamSetup
+        directoryPath:
+          type: string
+
+    SaveTeamConfig:
+      description: |
+        Write `<directoryPath>/agentoffice.config.json`. The path must be a known
+        Directory; the config is validated again on the server. Privileged
+        clients only, allowed while control is off (setup, not agent control).
+      type: object
+      additionalProperties: false
+      required: [type, directoryPath, config]
+      properties:
+        type:
+          const: saveTeamConfig
+        directoryPath:
+          type: string
+        config:
+          $ref: '#/components/schemas/TeamConfig'
+
     SaveAreaMappings:
       description: Persist Directory-to-Area mappings for seat assignment.
       type: object
@@ -1805,6 +1905,56 @@ components:
         a random one of them. Absent = `priority`.
       type: string
       enum: [priority, random]
+
+    AgentRole:
+      description: An agent's specialty, shown on its badge. The session's main agent is `lead`.
+      type: string
+      enum: [lead, clarifier, explorer, builder, tester, reviewer, security]
+
+    OfficeTeam:
+      description: |
+        A team of specialists: members are sub-agent types or teammate names;
+        `areas` are the Area labels of its room. Its colour always comes with
+        its name on screen.
+      type: object
+      additionalProperties: false
+      required: [id, name, color, members, areas]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+          description: '#rrggbb'
+        members:
+          type: array
+          items:
+            type: string
+        areas:
+          type: array
+          items:
+            type: string
+
+    TeamConfig:
+      description: The content of agentoffice.config.json (version 1).
+      type: object
+      additionalProperties: false
+      required: [version, teams, roles]
+      properties:
+        version:
+          type: integer
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfficeTeam'
+        roles:
+          type: object
+          description: Agent type or name to role.
+          additionalProperties:
+            $ref: '#/components/schemas/AgentRole'
+        leadTeam:
+          type: string
 
     DirectorySource:
       description: |

@@ -1591,7 +1591,7 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
       cache: null,
       privileged: false,
     });
-    expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: true });
+    expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: true, controlAllowed: false });
 
     sent = [];
     handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), {
@@ -1599,7 +1599,17 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
       cache: null,
       privileged: true,
     });
-    expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: false });
+    // Tokened but control off: the office hides Skip Permissions, asset dirs, close.
+    expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: false, controlAllowed: false });
+
+    sent = [];
+    handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), {
+      store,
+      cache: null,
+      privileged: true,
+      allowControl: true,
+    });
+    expect(sent[0]).toEqual({ type: 'officeAccess', readOnly: false, controlAllowed: true });
   });
 });
 

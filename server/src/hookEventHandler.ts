@@ -552,6 +552,7 @@ export class HookEventHandler {
       parentToolId,
       toolId: subToolId,
       status,
+      agentType,
     });
   }
 

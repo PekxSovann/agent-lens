@@ -154,6 +154,8 @@ interface ExtensionMessageState {
   /** A read-only office (standalone without the server token): every change it
    *  sends is refused, so the UI hides the controls that would send one. */
   officeReadOnly: boolean;
+  /** Agent control allowed (--allow-control); false hides what the server refuses. */
+  controlAllowed: boolean;
   // Terminal (standalone only; always false/empty under VS Code, which owns its
   // own terminals and never sends these messages)
   terminalAvailable: boolean;
@@ -228,6 +230,7 @@ export function useExtensionMessages(
   const [showHostDirectories, setShowHostDirectories] = useState(false);
   // Never sent under VS Code, so it stays false there.
   const [officeReadOnly, setOfficeReadOnly] = useState(false);
+  const [controlAllowed, setControlAllowed] = useState(true);
   // Terminal control plane (standalone only; the server never sends these in
   // VS Code mode, so terminalAvailable stays false and no terminal UI renders).
   const [terminalAvailable, setTerminalAvailable] = useState(false);
@@ -361,8 +364,15 @@ export function useExtensionMessages(
         return;
       }
 
+      if (msg.type === 'agentBadge') {
+        // Before its agent (seat picking reads the team's Areas); ToolOverlay draws it.
+        os.setBadge(msg);
+        return;
+      }
+
       if (msg.type === 'officeAccess') {
         setOfficeReadOnly(msg.readOnly === true);
+        setControlAllowed(msg.readOnly !== true && msg.controlAllowed !== false);
         return;
       }
 
@@ -727,6 +737,7 @@ export function useExtensionMessages(
       } else if (msg.type === 'subagentClear') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
+        os.forgetBadge(id, parentToolId);
         backgroundParentToolIdsRef.current[id]?.delete(parentToolId);
         setSubagentTools((prev) => {
           const agentSubs = prev[id];
@@ -989,6 +1000,7 @@ export function useExtensionMessages(
     showHostDirectories,
     setShowHostDirectories,
     officeReadOnly,
+    controlAllowed,
     terminalAvailable,
     terminalUnavailableReason,
     terminalAgentIds,

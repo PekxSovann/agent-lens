@@ -22,6 +22,7 @@ import {
   WS_REASON_TOKEN_REQUIRED,
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
+import type { OfficeTeams } from './officeTeams.js';
 import { hookProviderById } from './providers/index.js';
 import { registerTerminalRoutes } from './terminal/terminalRoutes.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
@@ -67,6 +68,8 @@ export interface HttpServerOptions {
   /** PTY terminals for standalone-launched agents. Absent = terminal feature off
    *  (VS Code embedded mode, where the editor owns terminals). */
   ptyManager?: TerminalSessions;
+  /** Office teams + role badges (standalone): agentoffice.config.json per Directory. */
+  officeTeams?: OfficeTeams;
   /** The package root holding dist/hooks/ (standalone), from which the Usage
    *  Bars toggle installs the status line bridge script. */
   packageRoot?: string;
@@ -312,6 +315,7 @@ function registerWebSocketRoute(
           privileged,
           allowControl: options.embedded || options.allowControl === true,
           ptyManager: options.ptyManager,
+          officeTeams: options.officeTeams,
         });
       } catch {
         // Malformed JSON, ignore

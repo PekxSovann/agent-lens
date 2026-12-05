@@ -1,6 +1,7 @@
 import type { StateAdapter } from '../../core/src/adapter.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
 import type { HookProvider } from '../../core/src/provider.js';
+import { redactDeep } from '../../core/src/redact.js';
 import { resendAgentActivity } from './agentActivityResend.js';
 import { buildAgentDiagnostics } from './agentDiagnostics.js';
 import type { AgentRuntime } from './agentRuntime.js';
@@ -37,6 +38,7 @@ import {
 import { collectDirectorySuggestions } from './directorySuggestions.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
+import type { OfficeTeams } from './officeTeams.js';
 import { getPaletteCount } from './paletteAssigner.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
 import { applyConsentChoice } from './providers/hook/consentExecutor.js';
@@ -102,6 +104,8 @@ export interface ClientMessageContext {
   /** PTY terminals for standalone-launched agents. Absent in VS Code embedded
    *  mode, where the editor owns terminal lifecycle. */
   ptyManager?: TerminalSessions;
+  /** Office teams + role badges (standalone). Absent = no badges, no Teams panel. */
+  officeTeams?: OfficeTeams;
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
@@ -148,6 +152,10 @@ const ALLOWED_WITHOUT_CONTROL: ReadonlySet<string> = new Set([
   'setHooksEnabled',
   'hooksConsentResponse',
   'setUsageBridgeEnabled',
+  // Teams panel: reads .claude/agents names and writes agentoffice.config.json, only in a
+  // known Directory. Setup, not agent control; tokenless clients are refused above it all.
+  'requestTeamSetup',
+  'saveTeamConfig',
 ]);
 
 const CONTROL_OFF_REFUSAL =
@@ -319,6 +327,28 @@ export function handleClientMessage(
       }
       break;
     }
+
+    case 'requestTeamSetup':
+      if (!ctx.officeTeams) break;
+      send({
+        ...ctx.officeTeams.setup(
+          listDirectories(shownHostDirectoriesFor(ctx)),
+          typeof msg.directoryPath === 'string' ? msg.directoryPath : undefined,
+        ),
+      });
+      break;
+
+    case 'saveTeamConfig':
+      if (!ctx.officeTeams || typeof msg.directoryPath !== 'string') break;
+      // The same Directories the drawer lists: a hidden start directory is not offered.
+      send({
+        ...ctx.officeTeams.save(
+          listDirectories(shownHostDirectoriesFor(ctx)),
+          msg.directoryPath,
+          msg.config,
+        ),
+      });
+      break;
 
     case 'requestDiagnostics':
       // Point-to-point reply to the requesting socket (NOT a broadcast).
@@ -631,7 +661,12 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // 0. Access, first: a read-only office hides every control that would send
   // a change (all refused by refuseReadOnly), so it must know before it draws
   // them.
-  send({ type: 'officeAccess', readOnly: ctx.privileged !== true });
+  send({
+    type: 'officeAccess',
+    readOnly: ctx.privileged !== true,
+    // Agent control (--allow-control): the office hides what the server would refuse.
+    controlAllowed: ctx.privileged === true && ctx.allowControl === true,
+  });
 
   // 1. Provider capabilities (must arrive before any agent messages)
   send({
@@ -791,6 +826,9 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
       seatId: persisted?.seatId,
     };
   }
+  // Role badges before the agents: the seat picker prefers the team's Areas.
+  // Redacted like the broadcast they mirror.
+  for (const badge of ctx.officeTeams?.badges() ?? []) send(redactDeep({ ...badge }));
   // Before the agents, so their cards appear in order rather than reshuffle.
   send(cardOrderMessage(adapter));
   send({

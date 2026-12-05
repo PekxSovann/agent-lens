@@ -328,6 +328,21 @@ export const CONTEXT_GAUGE_BG = '#222';
 export const TEAM_LEAD_COLOR = '#ffd700';
 export const TEAM_ROLE_COLOR = '#66aaff';
 
+// ── Office teams: role badges + Teams panel ─────────────────
+/** Gap between a character's feet and its role badge (CSS px). */
+export const BADGE_GAP_PX = 2;
+/** Badge fill for an agent in no office team (its role still shows). */
+export const BADGE_NO_TEAM_FILL = '#3a3a52';
+/** The badge's outline: dark, so any team colour reads against the floor. */
+export const BADGE_OUTLINE_COLOR = '#0a0a14';
+/** Badge text: whichever of the two contrasts more with the fill. */
+export const BADGE_TEXT_DARK = '#000000';
+export const BADGE_TEXT_LIGHT = '#ffffff';
+/** What team colours are checked against in the Teams panel: the office's backdrop
+ *  (one theme, no light/dark switch). Floors vary per layout, so the badge's dark
+ *  outline carries the shape there instead of the fill. */
+export const TEAM_COLOR_BACKGROUNDS = [{ name: 'office background', color: '#1e1e2e' }] as const;
+
 // ── Pets ────────────────────────────────────────────────────────
 /** Walking speed in world pixels per second (matches character walk speed visually but slower). */
 export const PET_WALK_SPEED_PX_PER_SEC = 32;

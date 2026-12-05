@@ -45,7 +45,8 @@ interface AgentCardProps {
    *  close an agent. */
   close?: CloseMode;
   onSelect: (agentId: number) => void;
-  onClose: (agentId: number) => void;
+  /** Absent: no close button (agent control is off). */
+  onClose?: (agentId: number) => void;
 }
 
 /** One agent's card in the terminal sidebar — mug shot beside a
@@ -75,21 +76,25 @@ export function AgentCard({
       {/* Close on top, status dot at the bottom, both centred over the
           same column beside the mug shot. */}
       <div className="flex flex-col items-center justify-between shrink-0">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={(e) => {
-            // Don't also select the tab we're about to remove.
-            e.stopPropagation();
-            onClose(agentId);
-          }}
-          title="Close agent"
-          className={CLOSE_MODE[close]}
-        >
-          {/* The × is drawn a pixel left of its grid's centre: nudged right,
-              its centre lines up with the status dot's. */}
-          <PixelIcon name="close" className="translate-x-1" />
-        </Button>
+        {onClose ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={(e) => {
+              // Don't also select the tab we're about to remove.
+              e.stopPropagation();
+              onClose(agentId);
+            }}
+            title="Close agent"
+            className={CLOSE_MODE[close]}
+          >
+            {/* The × is drawn a pixel left of its grid's centre: nudged right,
+                its centre lines up with the status dot's. */}
+            <PixelIcon name="close" className="translate-x-1" />
+          </Button>
+        ) : (
+          <span />
+        )}
         {/* Lifted clear of the context bar along the card's foot; with no
             status it keeps its place, invisible. */}
         <span

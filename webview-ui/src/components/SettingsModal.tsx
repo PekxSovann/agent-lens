@@ -46,6 +46,10 @@ interface SettingsModalProps {
   onExportLayout: () => void;
   /** Browser-native layout import from a chosen file (standalone only). */
   onImportLayout: (file: File) => void;
+  /** Agent control allowed (--allow-control): false hides what the server refuses. */
+  controlAllowed: boolean;
+  /** Opens the Teams panel; absent = not offered (read-only or VS Code). */
+  onOpenTeams?: () => void;
 }
 
 export function SettingsModal({
@@ -71,6 +75,8 @@ export function SettingsModal({
   onToggleShowHostDirectories,
   onExportLayout,
   onImportLayout,
+  onOpenTeams,
+  controlAllowed,
 }: SettingsModalProps) {
   // The office radio's player is a per-browser setting the radio keeps itself.
   const radio = useOfficeRadio();
@@ -97,6 +103,16 @@ export function SettingsModal({
             }}
           >
             Open Sessions Folder
+          </MenuItem>
+        )}
+        {onOpenTeams && (
+          <MenuItem
+            onClick={() => {
+              onClose();
+              onOpenTeams();
+            }}
+          >
+            Teams
           </MenuItem>
         )}
         <MenuItem
@@ -142,7 +158,8 @@ export function SettingsModal({
           />
         )}
         {/* Browser has no native directory picker, so accept a typed absolute path. */}
-        {isBrowserRuntime ? (
+        {/* Adding loads files from any path: refused while agent control is off. */}
+        {!controlAllowed ? null : isBrowserRuntime ? (
           <div className="flex items-center gap-4 py-4 px-10">
             <input
               type="text"
@@ -255,16 +272,18 @@ export function SettingsModal({
         )}
         {/* Permission posture, set once instead of per launch: while on, the host
           adds the CLI's skip-permissions flag to every agent it launches. */}
-        <Checkbox
-          label={
-            <span className="flex items-center gap-4">
-              Skip Permissions
-              <PixelIcon name="warning" />
-            </span>
-          }
-          checked={bypassPermissions}
-          onChange={onToggleBypassPermissions}
-        />
+        {controlAllowed && (
+          <Checkbox
+            label={
+              <span className="flex items-center gap-4">
+                Skip Permissions
+                <PixelIcon name="warning" />
+              </span>
+            }
+            checked={bypassPermissions}
+            onChange={onToggleBypassPermissions}
+          />
+        )}
         {/* The host's own Directories in the launch drawer, named for what each
           host contributes: VS Code its workspace folders, standalone the
           directory the server was started from. */}

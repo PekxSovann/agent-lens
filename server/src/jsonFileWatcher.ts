@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -24,9 +25,20 @@ export function writeJsonAtomic(
   { reportToWatchers = false }: { reportToWatchers?: boolean } = {},
 ): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = filePath + '.tmp';
-  fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), { encoding: 'utf-8', mode: 0o600 });
-  fs.renameSync(tmpPath, filePath);
+  // A fresh random name opened with 'wx' (create, fail if anything exists, links
+  // included): a planted `<file>.tmp` symlink can't redirect the write.
+  const tmpPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), {
+    encoding: 'utf-8',
+    mode: 0o600,
+    flag: 'wx',
+  });
+  try {
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    fs.rmSync(tmpPath, { force: true });
+    throw err;
+  }
   if (reportToWatchers) return;
   for (const mark of ownWriteMarks.get(filePath) ?? []) mark();
 }
@@ -46,6 +58,9 @@ export function watchJsonFile(
   label: string,
   onExternalChange: (value: unknown) => void,
   pollIntervalMs = JSON_FILE_POLL_INTERVAL_MS,
+  /** Reads the changed file; default parses it as JSON. A caller that must vet the file
+   *  first (size, type) reads it itself and passes one that reads nothing. */
+  readValue: (filePath: string) => unknown = (p) => JSON.parse(fs.readFileSync(p, 'utf-8')),
 ): JsonFileWatcher {
   let lastMtime = 0;
   let fsWatcher: fs.FSWatcher | null = null;
@@ -69,7 +84,7 @@ export function watchJsonFile(
       if (mtime === null || mtime <= lastMtime) return;
       lastMtime = mtime;
 
-      const value: unknown = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      const value = readValue(filePath);
       console.log(`[Pixel Agents] External ${label} change detected`);
       onExternalChange(value);
     } catch (err) {

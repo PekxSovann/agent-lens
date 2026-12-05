@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import {
+  BADGE_GAP_PX,
   BUBBLE_FADE_DURATION_SEC,
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
@@ -19,6 +20,7 @@ import {
   TOOL_OVERLAY_VERTICAL_OFFSET,
 } from '../../constants.js';
 import type { SubagentCharacter } from '../../hooks/useExtensionMessages.js';
+import { badgeKey, badgeLook } from '../badge.js';
 import { ContextBar } from '../ContextBar.js';
 import { contextLeft } from '../contextGauge.js';
 import type { OfficeState } from '../engine/officeState.js';
@@ -43,7 +45,8 @@ interface ToolOverlayProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   zoom: number;
   panRef: React.RefObject<{ x: number; y: number }>;
-  onCloseAgent: (id: number) => void;
+  /** Absent: no close button (agent control is off). */
+  onCloseAgent?: (id: number) => void;
   alwaysShowOverlay: boolean;
 }
 
@@ -195,10 +198,45 @@ export function ToolOverlay({
           );
         }
 
+        // Role badge at the feet, always shown: role text + office team name on the
+        // team's colour (never the colour alone). No animation.
+        const sub = isSub ? subagentCharacters.find((s) => s.id === id) : undefined;
+        const badge = officeState.badges.get(
+          sub ? badgeKey(sub.parentAgentId, sub.parentToolId) : badgeKey(id),
+        );
+        const look = badge ? badgeLook(badge) : null;
+        const badgeNode = look && (
+          <div
+            className="absolute -translate-x-1/2 pointer-events-none whitespace-nowrap leading-none px-3 pb-2"
+            style={{
+              left: project.toScreenX(ch.x),
+              top:
+                project.toScreenY(
+                  ch.y + (ch.state === CharacterState.TYPE ? CHARACTER_SITTING_OFFSET_PX : 0),
+                ) + BADGE_GAP_PX,
+              background: look.fill,
+              color: look.textColor,
+              border: `2px solid ${look.outline}`,
+              fontSize: '14px',
+              zIndex: OVERLAY_LABEL_Z_INDEX,
+            }}
+            data-testid="agent-badge"
+            data-agent-id={id}
+            title={look.label}
+          >
+            {look.teamName ? `${look.role} · ${look.teamName}` : look.role}
+          </div>
+        );
+
         // Only show the label for hovered or selected agents (unless
-        // always-show is on) — the bubble renders regardless.
+        // always-show is on) — the bubble and badge render regardless.
         if (!alwaysShowOverlay && !isSelected && !isHovered) {
-          return bubbleNode && <Fragment key={id}>{bubbleNode}</Fragment>;
+          return (
+            <Fragment key={id}>
+              {bubbleNode}
+              {badgeNode}
+            </Fragment>
+          );
         }
 
         // Position above character: the sprite's top edge (the tallest hair
@@ -224,6 +262,7 @@ export function ToolOverlay({
           return (
             <Fragment key={id}>
               {bubbleNode}
+              {badgeNode}
               <div
                 className="absolute"
                 style={{ left: screenX, top: screenY, pointerEvents: 'none' }}
@@ -293,6 +332,7 @@ export function ToolOverlay({
         return (
           <Fragment key={id}>
             {bubbleNode}
+            {badgeNode}
             <div
               // The label grows upward from labelBottom, so extra lines and the
               // context gauge never reach down over the head.
@@ -342,7 +382,7 @@ export function ToolOverlay({
                     </span>
                   )}
                 </div>
-                {isSelected && !isSub && (
+                {isSelected && !isSub && onCloseAgent && (
                   <Button
                     variant="ghost"
                     size="icon"

@@ -24,6 +24,8 @@ export type ServerMessage =
   | SubagentClear
   | SubagentToolPermission
   | AgentTeamInfo
+  | AgentBadge
+  | TeamSetup
   | AgentContextUsage
   | LayoutLoaded
   | FurnitureAssetsLoaded
@@ -89,7 +91,9 @@ export type ClientMessage =
   | RequestConversations
   | SearchConversations
   | ResumeConversation
-  | RequestDiagnostics;
+  | RequestDiagnostics
+  | RequestTeamSetup
+  | SaveTeamConfig;
 
 export interface ProviderCapabilities {
   type: 'providerCapabilities';
@@ -178,6 +182,7 @@ export interface SubagentToolStart {
   parentToolId: string;
   toolId: string;
   status: string;
+  agentType?: string;
 }
 
 export interface SubagentToolDone {
@@ -207,6 +212,55 @@ export interface AgentTeamInfo {
   isTeamLead?: boolean;
   leadAgentId?: number;
   teamUsesTmux?: boolean;
+}
+
+export interface AgentBadge {
+  type: 'agentBadge';
+  id: number;
+  parentToolId?: string;
+  role: AgentRole;
+  team?: OfficeTeam;
+}
+
+export type AgentRole =
+  'lead' | 'clarifier' | 'explorer' | 'builder' | 'tester' | 'reviewer' | 'security';
+
+export interface OfficeTeam {
+  id: string;
+  name: string;
+  color: string;
+  members: string[];
+  areas: string[];
+}
+
+export interface TeamSetup {
+  type: 'teamSetup';
+  directories: Directory[];
+  directoryPath?: string;
+  config: TeamConfig;
+  problems: string[];
+  candidates: string[];
+  saved?: boolean;
+  error?: string;
+}
+
+export interface Directory {
+  name: string;
+  path: string;
+  source: DirectorySource;
+  characters?: number[];
+  characterOrder?: DirectoryCharacterOrder;
+}
+
+export type DirectorySource = 'user' | 'host';
+
+export type DirectoryCharacterOrder = 'priority' | 'random';
+
+export interface TeamConfig {
+  version: number;
+  teams: OfficeTeam[];
+  roles: Record<string, AgentRole>;
+  leadTeam?: string;
 }
 
 export interface AgentContextUsage {
@@ -361,6 +415,7 @@ export interface CarpetTilesLoaded {
 export interface OfficeAccess {
   type: 'officeAccess';
   readOnly: boolean;
+  controlAllowed?: boolean;
 }
 
 export interface SettingsLoaded {
@@ -438,18 +493,6 @@ export interface DirectoriesLoaded {
   type: 'directoriesLoaded';
   directories: Directory[];
 }
-
-export interface Directory {
-  name: string;
-  path: string;
-  source: DirectorySource;
-  characters?: number[];
-  characterOrder?: DirectoryCharacterOrder;
-}
-
-export type DirectorySource = 'user' | 'host';
-
-export type DirectoryCharacterOrder = 'priority' | 'random';
 
 export interface DirectorySaved {
   type: 'directorySaved';
@@ -713,4 +756,15 @@ export interface ResumeConversation {
 
 export interface RequestDiagnostics {
   type: 'requestDiagnostics';
+}
+
+export interface RequestTeamSetup {
+  type: 'requestTeamSetup';
+  directoryPath?: string;
+}
+
+export interface SaveTeamConfig {
+  type: 'saveTeamConfig';
+  directoryPath: string;
+  config: TeamConfig;
 }

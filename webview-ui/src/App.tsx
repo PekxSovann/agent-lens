@@ -13,6 +13,7 @@ import { IntroBubble } from './components/IntroBubble.js';
 import { LoadingScene } from './components/LoadingScene.js';
 import { MigrationNotice } from './components/MigrationNotice.js';
 import { SettingsModal } from './components/SettingsModal.js';
+import { TeamsModal } from './components/TeamsModal.js';
 import { TerminalDrawer } from './components/TerminalDrawer.js';
 import { TerminalHideRibbon } from './components/TerminalHideRibbon.js';
 import { Tooltip } from './components/Tooltip.js';
@@ -130,6 +131,7 @@ function App() {
     showHostDirectories,
     setShowHostDirectories,
     officeReadOnly,
+    controlAllowed,
     terminalAvailable,
     terminalUnavailableReason,
     terminalAgentIds,
@@ -144,6 +146,7 @@ function App() {
 
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isTeamsOpen, setIsTeamsOpen] = useState(false);
   // The Layout editor's panel, kept on screen while it rolls shut.
   const editorPanel = usePresence(editor.isEditMode);
   const sidebar = useConversationSidebar(terminalAvailable, officeReadOnly);
@@ -669,7 +672,7 @@ function App() {
               containerRef={containerRef}
               zoom={editor.zoom}
               panRef={editor.panRef}
-              onCloseAgent={handleCloseAgent}
+              onCloseAgent={controlAllowed ? handleCloseAgent : undefined}
               alwaysShowOverlay={alwaysShowOverlay}
             />
           </div>
@@ -812,7 +815,7 @@ function App() {
           directories={directories}
           onAddDirectory={directoryEditor.add}
           onEditDirectory={directoryEditor.edit}
-          onCloseAgent={handleCloseAgent}
+          onCloseAgent={controlAllowed ? handleCloseAgent : undefined}
           onReorder={officeReadOnly ? undefined : saveCardOrder}
           onOpenCharacters={officeReadOnly ? undefined : openCharacters}
           keyboardOpen={keyboard.keyboardOpen}
@@ -847,7 +850,7 @@ function App() {
               getAppearance={terminalDrawer.getAppearance}
               statusFor={terminalDrawer.statusFor}
               onSelect={handleCardSelect}
-              onClose={handleCloseAgent}
+              onClose={controlAllowed ? handleCloseAgent : undefined}
               onReorder={officeReadOnly ? undefined : saveCardOrder}
               trailing={
                 terminalAvailable && terminalAgentIds.length > 0 ? (
@@ -1018,7 +1021,12 @@ function App() {
         }}
         onExportLayout={handleExportLayout}
         onImportLayout={handleImportLayout}
+        controlAllowed={controlAllowed}
+        onOpenTeams={isBrowserRuntime && !officeReadOnly ? () => setIsTeamsOpen(true) : undefined}
       />
+      {isBrowserRuntime && !officeReadOnly && (
+        <TeamsModal isOpen={isTeamsOpen} onClose={() => setIsTeamsOpen(false)} areas={areaLabels} />
+      )}
 
       {showMigrationNotice && (
         <MigrationNotice onDismiss={() => setMigrationNoticeDismissed(true)} />

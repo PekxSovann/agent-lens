@@ -1,3 +1,4 @@
+import type { AgentBadge } from '../../../../core/src/messages.js';
 import { chooseLook } from '../../../../core/src/paletteUtils.js';
 import {
   CHARACTER_HIT_HALF_WIDTH,
@@ -14,6 +15,7 @@ import {
   PET_HIT_HEIGHT,
   WAITING_BUBBLE_DURATION_SEC,
 } from '../../constants.js';
+import { badgeKey } from '../badge.js';
 import { contextUsedShare } from '../contextGauge.js';
 import { getAnimationFrames, getCatalogEntry, getOnStateType } from '../layout/furnitureCatalog.js';
 import {
@@ -153,6 +155,34 @@ export class OfficeState {
     this.areaMappings = mappings;
   }
 
+  /**
+   * Role + office team per agent (`agentBadge`), keyed by badgeKey: drawn by ToolOverlay,
+   * and the team's Areas are the first seats an agent tries. Arrives before the agent.
+   */
+  readonly badges = new Map<string, AgentBadge>();
+
+  setBadge(badge: AgentBadge): void {
+    this.badges.set(badgeKey(badge.id, badge.parentToolId), badge);
+  }
+
+  /** Drop a badge: a sub-agent's (with parentToolId), or an agent's and all its sub-agents'. */
+  forgetBadge(id: number, parentToolId?: string): void {
+    if (parentToolId !== undefined) {
+      this.badges.delete(badgeKey(id, parentToolId));
+      return;
+    }
+    for (const key of this.badges.keys()) {
+      if (key === String(id) || key.startsWith(`${id}:`)) this.badges.delete(key);
+    }
+  }
+
+  /** The team's Area labels for character `id` (a sub-agent: its own badge's), if any. */
+  private teamAreas(id: number): string[] | undefined {
+    const sub = this.subagentMeta.get(id);
+    const key = sub ? badgeKey(sub.parentAgentId, sub.parentToolId) : badgeKey(id);
+    return this.badges.get(key)?.team?.areas;
+  }
+
   constructor(layout?: OfficeLayout) {
     this.layout = layout || createDefaultLayout();
     this.tileMap = layoutToTileMap(this.layout);
@@ -229,7 +259,7 @@ export class OfficeState {
     // Second pass: assign remaining characters to free seats
     for (const ch of this.characters.values()) {
       if (ch.seatId || !takesSeat(ch)) continue;
-      const seatId = this.findFreeSeat(ch.directoryName);
+      const seatId = this.findFreeSeat(ch.directoryName, this.teamAreas(ch.id));
       if (seatId) {
         this.seats.get(seatId)!.assigned = true;
         ch.seatId = seatId;
@@ -365,25 +395,19 @@ export class OfficeState {
    * preserves pre-Areas single-stage behavior (skips Stage 1; Stage 2 picks
    * unzoned seats from a layout without `areaTiles`, which is every seat).
    */
-  private findFreeSeat(directoryName?: string): string | null {
+  private findFreeSeat(directoryName?: string, teamAreas?: string[]): string | null {
     const freeSeats: string[] = [];
     for (const [uid, seat] of this.seats) {
       if (!seat.assigned) freeSeats.push(uid);
     }
     if (freeSeats.length === 0) return null;
 
-    const areaLabels = directoryName ? this.areaMappings[directoryName] : undefined;
-
+    // Stage 0 — the agent's office team's Areas (agentoffice.config.json), then
     // Stage 1 — in-area seats for the Directory's mapped Area labels.
-    if (areaLabels && areaLabels.length > 0) {
-      const wanted = new Set(areaLabels);
-      const inArea = freeSeats.filter((uid) => {
-        const label = this.seatZone(uid);
-        return label !== null && wanted.has(label);
-      });
-      const pick = this.pickFromSeats(inArea);
-      if (pick) return pick;
-    }
+    const inAreas =
+      this.freeSeatInAreas(teamAreas) ??
+      this.freeSeatInAreas(directoryName ? this.areaMappings[directoryName] : undefined);
+    if (inAreas) return inAreas;
 
     // Stage 2 — unzoned seats (no area label, or layout has no areas at all).
     const unzoned = freeSeats.filter((uid) => this.seatZone(uid) === null);
@@ -392,6 +416,18 @@ export class OfficeState {
 
     // Stage 3 — any free seat.
     return this.pickFromSeats(freeSeats);
+  }
+
+  /** A free seat whose tile is labelled with one of `labels`, or null. */
+  private freeSeatInAreas(labels?: string[]): string | null {
+    if (!labels || labels.length === 0) return null;
+    const wanted = new Set(labels);
+    const inArea: string[] = [];
+    for (const [uid, seat] of this.seats) {
+      const label = seat.assigned ? null : this.seatZone(uid);
+      if (label !== null && wanted.has(label)) inArea.push(uid);
+    }
+    return this.pickFromSeats(inArea);
   }
 
   /** The way a lead's sub-agents face: its seat's way (how it sits to work),
@@ -485,6 +521,10 @@ export class OfficeState {
       if (!seat.assigned) {
         seatId = preferredSeatId;
       }
+    }
+    // An office team's room beats sitting next to the lead.
+    if (!seatId) {
+      seatId = this.freeSeatInAreas(this.teamAreas(id));
     }
     if (!seatId && anchorAt) {
       seatId = closestFreeSeat(this.seats, anchorAt.col, anchorAt.row);
@@ -605,6 +645,7 @@ export class OfficeState {
   }
 
   removeAgent(id: number): void {
+    this.forgetBadge(id);
     const ch = this.characters.get(id);
     if (!ch) return;
     if (ch.matrixEffect === 'despawn') return; // already despawning
