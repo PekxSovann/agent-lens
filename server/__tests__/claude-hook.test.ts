@@ -263,6 +263,36 @@ describe('claude-hook.js integration', () => {
     expect(legacy.received).toHaveLength(1);
   });
 
+  // Office server down: Claude Code must never wait on a dead office.
+  itBuilt(
+    'exits 0 in under 3 s when the office server is down',
+    async () => {
+      // A port nothing listens on (bound, then released).
+      const closed = http.createServer();
+      await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r));
+      const closedPort = (closed.address() as { port: number }).port;
+      await new Promise<void>((r) => closed.close(() => r()));
+      const event = JSON.stringify({ session_id: 'down', hook_event_name: 'PreToolUse' });
+
+      const timed = async () => {
+        const start = Date.now();
+        const { code } = await runHookScript(event);
+        return { code, ms: Date.now() - start };
+      };
+      const results = [await timed()]; // nothing registered
+      writeRegistryEntry(999999, closedPort, 'tok'); // registered, process gone
+      results.push(await timed());
+      writeRegistryEntry(process.pid, closedPort, 'tok'); // registered, live pid, port refused
+      results.push(await timed());
+
+      for (const r of results) {
+        expect(r.code).toBe(0);
+        expect(r.ms).toBeLessThan(3000);
+      }
+    },
+    15_000,
+  ); // three child processes; each must still finish in under 3 s
+
   // 11. Fan-out delivers in parallel, not sequentially: two unresponsive
   // servers must not make the script wait ~2x the per-server timeout.
   itBuilt('fans out to multiple unresponsive servers in parallel, not sequentially', async () => {

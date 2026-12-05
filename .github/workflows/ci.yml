@@ -13,6 +13,8 @@ on:
   push:
     branches:
       - main
+      # This fork works one phase per branch.
+      - 'phase-*'
     paths-ignore:
       - '**.md'
       - 'LICENSE'
@@ -233,6 +235,7 @@ jobs:
 
   npm-package-node20:
     name: npm Package Smoke (Node 20)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -256,6 +259,8 @@ jobs:
 
   e2e:
     name: ${{ matrix.target.label }} E2E (shard ${{ matrix.shard }}/3)
+    # The 9-job matrix runs on PRs and main only; a phase-* push gets the quick checks.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     # One matrix replaces the former linux-e2e / macos-e2e / windows-e2e jobs:
     # 3 OSes x 3 shards = 9 runs. Shard distribution is test-level (Playwright
     # `fullyParallel` in playwright.config.ts), so each shard runs ~1/3 of the
@@ -442,8 +447,8 @@ jobs:
           echo "npm-package-node20=${{ needs.npm-package-node20.result }}"
           echo "e2e=${{ needs.e2e.result }}"
           if [ "${{ needs.ci.result }}" != "success" ] \
-            || [ "${{ needs.npm-package-node20.result }}" != "success" ] \
-            || [ "${{ needs.e2e.result }}" != "success" ]; then
+            || { [ "${{ needs.npm-package-node20.result }}" != "success" ] && [ "${{ needs.npm-package-node20.result }}" != "skipped" ]; } \
+            || { [ "${{ needs.e2e.result }}" != "success" ] && [ "${{ needs.e2e.result }}" != "skipped" ]; }; then
             echo "::error::One or more required jobs did not succeed"
             exit 1
           fi

@@ -1,0 +1,19 @@
+# Local only: the port is published on the host's loopback, never the LAN.
+services:
+  office:
+    build: .
+    ports:
+      - '127.0.0.1:3100:3100'
+    volumes:
+      # Must already exist (run Claude Code once): never created as an empty root-owned folder.
+      - type: bind
+        source: ${HOME:?}/.claude/projects
+        target: /home/node/.claude/projects
+        read_only: true
+        bind:
+          create_host_path: false
+      - pixel-agents:/home/node/.pixel-agents
+    restart: unless-stopped
+
+volumes:
+  pixel-agents:

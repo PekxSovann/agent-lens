@@ -45,6 +45,8 @@ export default [
       'server/__tests__/teamColors.test.ts',
       'server/__tests__/teamConfig.test.ts',
       'server/__tests__/officeTeams.test.ts',
+      'server/__tests__/scenarios.test.ts',
+      'server/__tests__/hookThroughput.test.ts',
     ],
     rules: {
       'pixel-agents/no-inline-colors': 'off',

@@ -1,0 +1,14 @@
+.git
+**/node_modules
+dist
+out
+.env*
+data
+.vscode-test
+.playwright-browsers
+test-results
+playwright-report
+allure-results
+allure-report
+*.vsix
+*.log

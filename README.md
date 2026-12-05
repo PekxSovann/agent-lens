@@ -41,6 +41,18 @@ To remove it: **Settings → Instant Detection (Hooks)** off. By hand: delete th
 | `--rotate-token`        | Replace the token. Every old URL and bookmark stops working.                                                                             |
 | `--help`                | List the flags.                                                                                                                          |
 
+### Docker (optional, watch-only)
+
+```sh
+docker compose up --build   # then open the URL from the logs, with 3100 as the port
+```
+
+The container runs `node dist/cli.js --host 0.0.0.0 --port 3100 --no-terminal` as the non-root `node` user. Compose publishes it on `127.0.0.1:3100` only (never your network), mounts `~/.claude/projects` read-only and keeps `~/.pixel-agents` (token, settings) in the `pixel-agents` volume. Turn on **Settings → Watch All Sessions**: the container's own working directory is not your project.
+
+`~/.claude/projects` must already exist (run Claude Code once): compose refuses to start rather than mount an empty folder. The printed URL holds the token, so it also lands in `docker compose logs`; if those logs leak, run once with `--rotate-token` (add it to the command) to revoke the old URL.
+
+**Docker mode watches transcripts only; hooks need the host install.** The hook script on your machine finds servers through `~/.pixel-agents/servers/*.json` and only posts to entries whose process ID is alive on the host. The container's registry lives in its volume, and its process ID means nothing on the host, so hook events never reach it (and don't click Install Hooks in the container's office: it would write the container's own `~/.claude/settings.json`). For instant detection, run the office on the host (`node dist/cli.js`, above) instead.
+
 ## Teams
 
 A team is a specialty: a name, a colour, its members (subagent types from `.claude/agents/` or agent-team teammate names) and the Areas (rooms) it sits in. Characters get a badge with their role (lead, clarifier, explorer, builder, tester, reviewer, security) and team.

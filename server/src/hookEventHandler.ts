@@ -518,14 +518,12 @@ export class HookEventHandler {
     // Basic within-turn subagent path: find parent tool ID from activeToolNames.
     // Use only the real JSONL-populated id -- no synthetic fallback here, or we'd
     // double-track parents once JSONL catches up.
+    // Parallel spawns: the oldest spawn with no sub-agent yet is this one (SubagentStart
+    // fires in spawn order), else the first spawn as before.
     const parentTools = this.getSubagentToolSet();
-    let parentToolId: string | undefined;
-    for (const [toolId, toolName] of agent.activeToolNames) {
-      if (parentTools.has(toolName)) {
-        parentToolId = toolId;
-        break;
-      }
-    }
+    const spawns = [...agent.activeToolNames].filter(([, name]) => parentTools.has(name));
+    const parentToolId = (spawns.find(([toolId]) => !agent.activeSubagentToolIds.has(toolId)) ??
+      spawns[0])?.[0];
     if (!parentToolId) return; // JSONL will handle it via agent_progress tool_use
 
     // Create child sub-agent character immediately (same as old behavior).
@@ -608,13 +606,30 @@ export class HookEventHandler {
     // from picking a subagent-spawning parent that already had its sub-agents
     // cleared in the same turn.
     const subagentParentTools = this.getSubagentToolSet();
-    let parentToolId: string | undefined;
-    for (const [toolId, toolName] of agent.activeToolNames) {
-      if (subagentParentTools.has(toolName) && agent.activeSubagentToolIds.has(toolId)) {
-        parentToolId = toolId;
-        break;
-      }
-    }
+    const candidates = [...agent.activeToolNames]
+      .filter(
+        ([toolId, name]) =>
+          subagentParentTools.has(name) && agent.activeSubagentToolIds.has(toolId),
+      )
+      .map(([toolId]) => toolId);
+    // Parallel spawns: clear the one that stopped. Its transcript's sidecar names the spawn
+    // (only a transcript inside this agent's project folder: the path comes from the hook),
+    // else the spawn running a sub-agent of the stopped type, else the first as before.
+    const stoppedPath = normEvent.agentTranscriptPath;
+    const fromSidecar =
+      stoppedPath &&
+      agent.projectDir &&
+      path.resolve(stoppedPath).startsWith(path.resolve(agent.projectDir) + path.sep)
+        ? this.provider.team?.spawnToolIdOfTranscript?.(stoppedPath)
+        : undefined;
+    const ofType = normEvent.agentType;
+    const parentToolId =
+      candidates.find((id) => id === fromSidecar) ??
+      candidates.find(
+        (id) =>
+          !!ofType && [...(agent.activeSubagentToolNames.get(id)?.values() ?? [])].includes(ofType),
+      ) ??
+      candidates[0];
     if (!parentToolId) return; // JSONL will handle it via agent_progress tool_result
 
     agent.activeSubagentToolIds.delete(parentToolId);
