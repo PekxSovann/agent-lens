@@ -44,12 +44,12 @@ Each phase: own branch `phase-N-*`, builder + test writer + independent reviewer
 
 Each is a separate small PR against upstream `main`; cherry-pick the files listed from the commit (the phase commits also carry fork-only changes).
 
-- **Control switch (S1)**: `--allow-control`, every mutating message refused without it — `36a69a1` (`server/src/clientMessageHandler.ts`, `server/src/cli.ts`, tests).
-- **Token on the watch socket (S3)**: token required on every `/ws`, Host allow-list, `--public-view` opt-in — `36a69a1` (`server/src/wsAuth.ts`, `server/src/httpServer.ts`, `httpServerWs.test.ts`).
-- **Redaction (S2)**: `core/src/redact.ts` on hook payloads, tool labels, titles and broadcasts — `36a69a1` (`redact.ts`, `redact.test.ts`, call sites).
-- **CORS / health (S4)**: no reflected CORS, `/api/health` PID only with the token — `36a69a1` (`server/src/httpServer.ts`).
-- **gitleaks `useDefault`**: `.gitleaks.toml` with `[extend] useDefault = true` so the pre-commit scan runs the default rules — `36a69a1` (`.gitleaks.toml`).
-- **Symlink-safe `writeJsonAtomic`**: random `wx` temp file instead of a fixed `.tmp` a planted symlink can redirect — `8f247ec` (`server/src/jsonFileWatcher.ts`).
+- **Control switch (S1)**: `--allow-control`, every mutating message refused without it — `53ea2b0` (`server/src/clientMessageHandler.ts`, `server/src/cli.ts`, tests).
+- **Token on the watch socket (S3)**: token required on every `/ws`, Host allow-list, `--public-view` opt-in — `53ea2b0` (`server/src/wsAuth.ts`, `server/src/httpServer.ts`, `httpServerWs.test.ts`).
+- **Redaction (S2)**: `core/src/redact.ts` on hook payloads, tool labels, titles and broadcasts — `53ea2b0` (`redact.ts`, `redact.test.ts`, call sites).
+- **CORS / health (S4)**: no reflected CORS, `/api/health` PID only with the token — `53ea2b0` (`server/src/httpServer.ts`).
+- **gitleaks `useDefault`**: `.gitleaks.toml` with `[extend] useDefault = true` so the pre-commit scan runs the default rules — `53ea2b0` (`.gitleaks.toml`).
+- **Symlink-safe `writeJsonAtomic`**: random `wx` temp file instead of a fixed `.tmp` a planted symlink can redirect — `5615f55` (`server/src/jsonFileWatcher.ts`).
 
 ## Risks
 
