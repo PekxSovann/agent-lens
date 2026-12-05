@@ -30,6 +30,18 @@ export const changelogEntries: ChangelogEntry[] = [
     version: '1.6',
     sections: [
       {
+        // Our fork's additions, shown first; upstream's 1.6 notes follow unchanged.
+        title: 'TweenMe Agents',
+        items: [
+          'Read-only by default: agents are watched, not controlled, unless started with --allow-control',
+          'Every connection needs the token; secrets are redacted before anything is stored or shown',
+          'Teams: a room, a colour and role badges per team, set up in Settings → Teams',
+          'Needs-you board: who is waiting on you, working, done or ended',
+          'Challenges: handoff documents, PASS/FAIL review stamps, a warning after 2 review rounds',
+          'A new intro tour',
+        ],
+      },
+      {
         title: 'Features',
         items: [
           'Characters: design your cast with a wardrobe, colours, a pixel editor and custom items',

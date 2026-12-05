@@ -28,7 +28,7 @@ Fork of Pixel Agents into a virtual office where a dev team sees what Claude Cod
 | 4   | **Handoffs & challenges**: document travels lead → subagent on handoff; reviewer PASS/FAIL stamp with evidence note; review-round counter (warn > 2); debate kit (agent-team prompt + `.claude/agents` for 2 backend builders + reviewer)                                                                                                      | ✅ 2026-12-05 with fake events (real agent-team run pending, owner). Handoff documents, PASS/FAIL stamps matched via sub-agent meta files, round chip warns over 2; kit in examples/challenge-kit                                       |
 | 5   | Costs per agent/team from transcripts (estimated, dated price table) + event history (SQLite)                                                                                                                                                                                                                                                  | Cost visible per agent and team                                                                                                                                                                                                         |
 | 6   | Team mode (private network, login) + Docker bound to loopback                                                                                                                                                                                                                                                                                  | later                                                                                                                                                                                                                                   |
-| 7   | Own intro tour (teams, Needs-you, read-only) replacing upstream's welcome; display name "TweenMe Agents" (TweenMe agreed, 2026-12-05), kept in one setting so upstream rebases stay clean; README (5-min setup), CHANGELOG, upstream PR list                                                                                                   | Clean-machine setup under 5 minutes                                                                                                                                                                                                     |
+| 7   | Own intro tour (teams, Needs-you, read-only) replacing upstream's welcome; display name "TweenMe Agents" (TweenMe agreed, 2026-12-05), kept in one setting so upstream rebases stay clean; README (5-min setup), CHANGELOG, upstream PR list                                                                                                   | ✅ 2026-12-05 (CHANGELOG, own tour, name, README). Clean clone to running server: 40 s                                                                                                                                                  |
 
 Each phase: own branch `phase-N-*`, builder + test writer + independent reviewer subagents (fresh context; correctness, security, accessibility, readability), max 2 fix rounds, commit, short demo note.
 
@@ -42,7 +42,14 @@ Each phase: own branch `phase-N-*`, builder + test writer + independent reviewer
 
 ## Upstream PR candidates
 
-S1 control switch, S3 token on watch socket, S2 redaction, S4 CORS, and `.gitleaks.toml` without `useDefault = true` (upstream's pre-commit scan runs zero rules) — all useful upstream.
+Each is a separate small PR against upstream `main`; cherry-pick the files listed from the commit (the phase commits also carry fork-only changes).
+
+- **Control switch (S1)**: `--allow-control`, every mutating message refused without it — `36a69a1` (`server/src/clientMessageHandler.ts`, `server/src/cli.ts`, tests).
+- **Token on the watch socket (S3)**: token required on every `/ws`, Host allow-list, `--public-view` opt-in — `36a69a1` (`server/src/wsAuth.ts`, `server/src/httpServer.ts`, `httpServerWs.test.ts`).
+- **Redaction (S2)**: `core/src/redact.ts` on hook payloads, tool labels, titles and broadcasts — `36a69a1` (`redact.ts`, `redact.test.ts`, call sites).
+- **CORS / health (S4)**: no reflected CORS, `/api/health` PID only with the token — `36a69a1` (`server/src/httpServer.ts`).
+- **gitleaks `useDefault`**: `.gitleaks.toml` with `[extend] useDefault = true` so the pre-commit scan runs the default rules — `36a69a1` (`.gitleaks.toml`).
+- **Symlink-safe `writeJsonAtomic`**: random `wx` temp file instead of a fixed `.tmp` a planted symlink can redirect — `8f247ec` (`server/src/jsonFileWatcher.ts`).
 
 ## Risks
 

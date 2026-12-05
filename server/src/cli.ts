@@ -10,6 +10,7 @@
 
 import * as path from 'path';
 
+import { PRODUCT_NAME } from '../../core/src/branding.js';
 import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
 import {
@@ -57,6 +58,9 @@ import { reattachTerminalAgents } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { setChallengeListener } from './transcriptParser.js';
 import { isLoopbackHost, normalizeHostname } from './wsAuth.js';
+
+/** Prefix of the lines this CLI prints for the user. */
+const LOG = `[${PRODUCT_NAME}]`;
 
 // ── Argument parsing ──────────────────────────────────────────
 
@@ -150,7 +154,9 @@ export function parseArgs(argv: string[]): CliArgs {
       args.ptyHostSocket = path.resolve(raw);
       i++;
     } else if (argv[i] === '--help') {
-      console.log(`Usage: pixel-agents [options]
+      console.log(`${PRODUCT_NAME} (built on Pixel Agents)
+
+Usage: pixel-agents [options]
 
 Options:
   --port, -p <number>   Port to listen on (default: OS-assigned ephemeral port)
@@ -199,7 +205,7 @@ Options:
  */
 function copyHookScriptOrReport(packageRoot: string, context = ''): boolean {
   if (copyHookScript(packageRoot)) return true;
-  console.error(`[Pixel Agents] Hooks NOT installed${context}: hook script missing.`);
+  console.error(`${LOG} Hooks NOT installed${context}: hook script missing.`);
   return false;
 }
 
@@ -224,29 +230,29 @@ function reportTerminalStatus(
 ): void {
   if (!enabledByFlag) {
     console.log(
-      '[Pixel Agents] Terminal disabled (--no-terminal): agents can be watched but not launched from the browser.',
+      `${LOG} Terminal disabled (--no-terminal): agents can be watched but not launched from the browser.`,
     );
     return;
   }
 
   if (!ptyManager.isAvailable()) {
     console.warn(
-      `[Pixel Agents] Terminal disabled: ${ptyManager.unavailableReason()}\n` +
-        `[Pixel Agents] The office still works; you just can't launch agents from the browser.\n` +
-        `[Pixel Agents] To enable it, reinstall so the optional PTY module is present.`,
+      `${LOG} Terminal disabled: ${ptyManager.unavailableReason()}\n` +
+        `${LOG} The office still works; you just can't launch agents from the browser.\n` +
+        `${LOG} To enable it, reinstall so the optional PTY module is present.`,
     );
     return;
   }
 
-  console.log(`[Pixel Agents] Terminal enabled (via ${ptyManager.moduleId()})`);
+  console.log(`${LOG} Terminal enabled (via ${ptyManager.moduleId()})`);
 
   if (!isLoopbackHost(host)) {
     console.warn(
-      `[Pixel Agents] WARNING: bound to ${host}, not loopback. The terminal is a shell:\n` +
-        `[Pixel Agents] anyone who can reach this port AND has the auth token can run commands\n` +
-        `[Pixel Agents] as you, and plain HTTP sends that token unencrypted. Behind a reverse\n` +
-        `[Pixel Agents] proxy (e.g. Tailscale Serve), keep --host 127.0.0.1 and pass the proxy's\n` +
-        `[Pixel Agents] name with --allowed-host instead.`,
+      `${LOG} WARNING: bound to ${host}, not loopback. The terminal is a shell:\n` +
+        `${LOG} anyone who can reach this port AND has the auth token can run commands\n` +
+        `${LOG} as you, and plain HTTP sends that token unencrypted. Behind a reverse\n` +
+        `${LOG} proxy (e.g. Tailscale Serve), keep --host 127.0.0.1 and pass the proxy's\n` +
+        `${LOG} name with --allowed-host instead.`,
     );
   }
 }
@@ -264,7 +270,7 @@ async function connectPtyHost(distRoot: string, socketPath: string): Promise<Rem
   });
   const running = sessions.survivors().length;
   console.log(
-    `[Pixel Agents] PTY host (pid ${sessions.hostPid}) on ${socketPath}: ${running} running terminal(s). ` +
+    `${LOG} PTY host (pid ${sessions.hostPid}) on ${socketPath}: ${running} running terminal(s). ` +
       `Restarting this server leaves them running; stopping the host ends them.`,
   );
   return sessions;
@@ -297,7 +303,7 @@ async function main(): Promise<void> {
   try {
     args = parseArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(`[Pixel Agents] ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   }
 
@@ -310,7 +316,7 @@ async function main(): Promise<void> {
   // External asset directories are merged at startup too, so directories added
   // in a previous session survive a restart. buildAssetCache is the shared
   // loader used by both the standalone server and the VS Code adapter.
-  console.log('[Pixel Agents] Loading assets...');
+  console.log(`${LOG} Loading assets...`);
   const assetCache: AssetCache = await buildAssetCache(
     distRoot,
     readConfig().externalAssetDirectories,
@@ -320,7 +326,7 @@ async function main(): Promise<void> {
   const petCount = assetCache.pets?.pets.length ?? 0;
   const furnitureCount = assetCache.furniture?.catalog.length ?? 0;
   console.log(
-    `[Pixel Agents] Assets loaded: ${profileCount} character profiles, ${charCount} external characters, ${petCount} pets, ${furnitureCount} furniture items`,
+    `${LOG} Assets loaded: ${profileCount} character profiles, ${charCount} external characters, ${petCount} pets, ${furnitureCount} furniture items`,
   );
 
   // ── Store + adapter (shared settings + standalone-scoped agents/seats) ──
@@ -339,7 +345,7 @@ async function main(): Promise<void> {
 
   // Terminals for agents this server launches.
   const ptyManager = await openTerminalSessions(args, distRoot).catch((err: unknown) => {
-    console.error(`[Pixel Agents] --pty-host: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`${LOG} --pty-host: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   });
 
@@ -363,7 +369,7 @@ async function main(): Promise<void> {
       provider: claudeProvider,
     });
     if (reattached.length > 0) {
-      console.log(`[Pixel Agents] Reattached ${reattached.length} running agent(s)`);
+      console.log(`${LOG} Reattached ${reattached.length} running agent(s)`);
     }
 
     // Wire hook events: HTTP POST -> runtime -> hookEventHandler -> agents
@@ -397,16 +403,16 @@ async function main(): Promise<void> {
             currentConfig.token,
           );
         } catch (err) {
-          console.error(`[Pixel Agents] ${err instanceof Error ? err.message : String(err)}`);
+          console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
           return;
         }
-        console.log('[Pixel Agents] Hooks installed (user toggle)');
+        console.log(`${LOG} Hooks installed (user toggle)`);
       } else {
         try {
           await provider.uninstallHooks();
-          console.log('[Pixel Agents] Hooks uninstalled (user toggle)');
+          console.log(`${LOG} Hooks uninstalled (user toggle)`);
         } catch (err) {
-          console.error(`[Pixel Agents] ${err instanceof Error ? err.message : String(err)}`);
+          console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     };
@@ -443,7 +449,7 @@ async function main(): Promise<void> {
           sprites: Object.fromEntries(furniture.sprites),
         });
       }
-      console.log('[Pixel Agents] Assets reloaded (external directory change)');
+      console.log(`${LOG} Assets reloaded (external directory change)`);
     };
 
     const config = await server.start({
@@ -469,18 +475,18 @@ async function main(): Promise<void> {
     currentConfig = { port: config.port, token: config.token };
     if (args.rotateToken) {
       console.log(
-        '[Pixel Agents] Server token rotated: URLs carrying the old token no longer grant access. Open the new URL below on each device.',
+        `${LOG} Server token rotated: URLs carrying the old token no longer grant access. Open the new URL below on each device.`,
       );
     }
 
     console.log(
       args.allowControl
-        ? '[Pixel Agents] Control ON (--allow-control): the tokened browser can launch, resume and close agents.'
-        : '[Pixel Agents] Control OFF: the browser can watch agents but not launch, resume or close them. Restart with --allow-control to turn it on.',
+        ? `${LOG} Control ON (--allow-control): the tokened browser can launch, resume and close agents.`
+        : `${LOG} Control OFF: the browser can watch agents but not launch, resume or close them. Restart with --allow-control to turn it on.`,
     );
     if (args.publicView) {
       console.log(
-        '[Pixel Agents] Public view ON (--public-view): browsers without the token can watch (read-only).',
+        `${LOG} Public view ON (--public-view): browsers without the token can watch (read-only).`,
       );
     }
     // Control off already said the terminal is off (the line above).
@@ -514,21 +520,21 @@ async function main(): Promise<void> {
       }
       if (!consent) {
         console.log(
-          '[Pixel Agents] Hooks not installed: modifying ~/.claude/settings.json needs one-time approval — open the URL below to review and approve it.',
+          `${LOG} Hooks not installed: modifying ~/.claude/settings.json needs one-time approval — open the URL below to review and approve it.`,
         );
       } else if (copyHookScriptOrReport(packageRoot)) {
         try {
           await claudeProvider.installHooks(`http://127.0.0.1:${config.port}`, config.token);
-          console.log('[Pixel Agents] Hooks installed');
+          console.log(`${LOG} Hooks installed`);
         } catch (err) {
-          console.error(`[Pixel Agents] ${err instanceof Error ? err.message : String(err)}`);
+          console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     } else {
       // Without this line, a persisted hooks-off makes startup skip the entire
       // consent/install flow with zero output — indistinguishable from a bug.
       console.log(
-        '[Pixel Agents] Hooks disabled — enable "Instant Detection (Hooks)" in the UI settings to install them.',
+        `${LOG} Hooks disabled — enable "Instant Detection (Hooks)" in the UI settings to install them.`,
       );
     }
 
@@ -537,7 +543,7 @@ async function main(): Promise<void> {
     const dirs = claudeProvider.getSessionDirs?.(cwd);
     if (dirs && dirs[0]) {
       const projectDir = dirs[0];
-      console.log(`[Pixel Agents] Scanning project dir: ${projectDir}`);
+      console.log(`${LOG} Scanning project dir: ${projectDir}`);
       runtime.startProjectScan(projectDir);
       runtime.startExternalScanning(projectDir);
       runtime.startStaleCheck();
@@ -553,7 +559,7 @@ async function main(): Promise<void> {
     const displayHost =
       args.host === '0.0.0.0' || args.host === '::' || args.host === '' ? '127.0.0.1' : args.host;
     console.log(
-      `\n  Pixel Agents server running at http://${displayHost}:${config.port}/?token=${config.token}\n`,
+      `\n  ${PRODUCT_NAME} server running at http://${displayHost}:${config.port}/?token=${config.token}\n`,
     );
 
     // ── Graceful shutdown ──

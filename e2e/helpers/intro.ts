@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 /**
- * Drivers for the Intro — the four-step first-run tour the greeter speaks
+ * Drivers for the Intro — the first-run tour the greeter speaks
  * (webview-ui/src/components/IntroBubble.tsx). Locator-based so the same
  * helpers drive both surfaces: the VS Code webview frame and the standalone
  * browser page.
@@ -19,10 +19,16 @@ import { expect } from '@playwright/test';
  * can be installed and isn't yet, so it may or may not come).
  */
 export async function advanceIntroToConsentStep(dialog: Locator): Promise<void> {
-  await expect(dialog).toContainText('Welcome to Pixel Agents!');
-  await dialog.getByRole('button', { name: 'Continue' }).click();
-  await expect(dialog).toContainText('Claude Code');
-  await dialog.getByRole('button', { name: 'Continue' }).click();
+  for (const title of [
+    'Welcome to TweenMe Agents',
+    'Teams and roles',
+    'Who needs you',
+    'Agents that challenge each other',
+    'Safe by default',
+  ]) {
+    await expect(dialog).toContainText(title);
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+  }
   const install = dialog.getByRole('button', { name: 'Install Hooks' });
   const skipUsage = dialog.getByRole('button', { name: 'Skip', exact: true });
   await expect(install.or(skipUsage)).toBeVisible();

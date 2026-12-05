@@ -1,5 +1,39 @@
 # Changelog
 
+## TweenMe Agents (fork of Pixel Agents 1.6.0)
+
+Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pixel-agents` command and `~/.pixel-agents` keep upstream's names.
+
+### Phase 7: name, intro, docs
+
+- Display name **TweenMe Agents** in the browser tab, the CLI banner and log prefix, the hooks and usage-bar disclosures, and a credit line in Settings. Defined once in `core/src/branding.ts`.
+- Our own first-run intro tour (what you see, teams, the Needs-you board, challenges, safe by default) before upstream's hooks consent step. Each step's heading takes focus.
+- README rewritten for the fork: 5-minute setup, flags, teams, challenge kit, security model, team rollout, credits. Upstream PR candidates listed in PLAN.md.
+
+### Phase 4: handoffs and challenges
+
+- A document travels with each handoff from the lead to a sub-agent or teammate.
+- Reviewers get a PASS/FAIL stamp with their evidence; a "Review round N" chip warns after 2 rounds.
+- [Challenge kit](examples/challenge-kit): two backend builders and a reviewer that challenge each other.
+
+### Phase 3: Needs-you board
+
+- Board with Needs you / Working / Done / Ended on desktop and phone; a "N need you" sign at the office entrance; click a name to focus the agent.
+- Server-side record of ended agents (50 entries, 24 h); waiting-for-input survives a reconnect.
+
+### Phase 2: teams, colours and role badges
+
+- `agentoffice.config.json` per project: teams (name, colour, members, Areas) and roles. Wizard in **Settings → Teams** with contrast and colour-blindness checks.
+- Badges show role and team on every character; a team's Areas win seating.
+- Config reads and writes refuse symlinks and huge files; `writeJsonAtomic` uses a random `wx` temp file.
+
+### Phase 1: security baseline
+
+- **Read-only by default**: launching, resuming, closing agents, the terminal and skip-permissions need `--allow-control`.
+- Every `/ws` connection needs the token and an allowed Host; `--public-view` opts into tokenless watching.
+- Secrets redacted in hook payloads, tool labels, titles, broadcasts and reconnect replays.
+- No reflected CORS; `/api/health` shows the PID only with the token; data files 0600; gitleaks runs its default rules.
+
 ## v1.6.0
 
 ### Features

@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../../core/src/branding.js';
 import { Button } from './ui/Button.js';
 
 interface MigrationNoticeProps {
@@ -24,7 +25,7 @@ export function MigrationNotice({ onDismiss }: MigrationNoticeProps) {
           The good news? This was a one-time thing, and it paves the way for some genuinely exciting
           updates ahead.
         </p>
-        <p className="text-xl m-0 mb-20">Stay tuned, and thanks for using Pixel Agents!</p>
+        <p className="text-xl m-0 mb-20">Stay tuned, and thanks for using {PRODUCT_NAME}!</p>
         <Button variant="accent" size="xl" onClick={onDismiss}>
           Got it
         </Button>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { CREDIT_LINE, UPSTREAM_URL } from '../../../core/src/branding.js';
 import { officeRadio } from '../music/musicEngine.js';
 import { useOfficeRadio } from '../music/useOfficeRadio.js';
 import { isSoundEnabled, setSoundEnabled } from '../notificationSound.js';
@@ -293,6 +294,16 @@ export function SettingsModal({
           onChange={onToggleShowHostDirectories}
         />
         <Checkbox label="Debug View" checked={isDebugMode} onChange={onToggleDebugMode} />
+        <p className="text-xs text-text-muted m-0 mt-8 px-10">
+          <a
+            href={UPSTREAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-text-muted hover:text-accent-bright"
+          >
+            {CREDIT_LINE}
+          </a>
+        </p>
       </Modal>
       {usageBridge && (
         <Modal

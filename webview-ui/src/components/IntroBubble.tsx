@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { DISCORD_INVITE_URL } from '../changelogData.js';
+import { PRODUCT_NAME } from '../../../core/src/branding.js';
 import { useCast } from '../characters/castStore.js';
 import { greeterPalette } from '../characters/profiles.js';
 import {
@@ -13,7 +13,6 @@ import {
 import type { ConsentChoice } from '../hooks/introTourState.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import { useUsageBridge } from '../usage/useUsageBridge.js';
-import { DiscordIcon } from './ChangelogModal.js';
 import { computeIntroBubbleGeometry } from './introBubbleGeometry.js';
 import { Button } from './ui/Button.js';
 
@@ -57,14 +56,18 @@ interface IntroBubbleProps {
   escapeSuppressed: boolean;
 }
 
-type StepId = 'welcome' | 'claudeCode' | 'usage' | 'consent' | 'closing';
+type StepId =
+  'welcome' | 'teams' | 'needsYou' | 'challenges' | 'safe' | 'usage' | 'consent' | 'closing';
+
+/** Our own orientation steps (TweenMe Agents), before upstream's usage/consent/closing. */
+const ORIENTATION_STEPS: StepId[] = ['welcome', 'teams', 'needsYou', 'challenges', 'safe'];
 
 /**
  * The Intro: the first-run tour the greeter character "speaks",
  * shared by both surfaces (the VS Code webview and the standalone browser
  * render this same component off the same server message).
  *
- * Steps: welcome → Claude Code → usage bars (only where the bridge can be
+ * Steps: welcome → teams → needs-you board → challenges → safe by default → usage bars (only where the bridge can be
  * installed and is not yet) → hooks consent → all set. The consent step is
  * the same first-run ask as before, now wrapped in a tour; its copy still
  * arrives from the server and its buttons still send `hooksConsentResponse`
@@ -134,13 +137,25 @@ export function IntroBubble({
     if (offerUsage === null && usageBridge) setOfferUsage(!usageBridge.installed);
   }, [offerUsage, usageBridge]);
   const steps: StepId[] = [
-    'welcome',
-    'claudeCode',
+    ...ORIENTATION_STEPS,
     ...(offerUsage ? (['usage'] as const) : []),
     'consent',
     'closing',
   ];
   const stepIndex = steps.indexOf(step);
+
+  // Move focus to each step's heading so keyboard and screen-reader users
+  // follow the tour. Runs every render (the rAF tick re-renders), but focuses
+  // only when the step changed and the heading is mounted.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusedStepRef = useRef<StepId | null>(null);
+  useEffect(() => {
+    if (headingRef.current && focusedStepRef.current !== step) {
+      headingRef.current.focus({ preventScroll: true });
+      // The bubble is visibility:hidden until measured and focus() fails there: retry next frame.
+      if (document.activeElement === headingRef.current) focusedStepRef.current = step;
+    }
+  });
 
   // The greeter lives exactly as long as this component, wearing Suit.
   useEffect(() => {
@@ -257,8 +272,11 @@ export function IntroBubble({
   const pending = installPending || usagePending;
 
   const titles: Record<StepId, string> = {
-    welcome: 'Welcome to Pixel Agents!',
-    claudeCode: 'Powered by Claude Code',
+    welcome: `Welcome to ${PRODUCT_NAME}`,
+    teams: 'Teams and roles',
+    needsYou: 'Who needs you',
+    challenges: 'Agents that challenge each other',
+    safe: 'Safe by default',
     usage: 'Track your usage',
     consent: headline,
     closing: installFailed ? "Hooks couldn't be installed" : "You're all set!",
@@ -310,7 +328,11 @@ export function IntroBubble({
         </Button>
 
         {/* Step dots: the tour's "1 of 5", drawn as pixels rather than prose. */}
-        <div className="flex gap-4 mb-8" aria-label={`Step ${stepIndex + 1} of ${steps.length}`}>
+        <div
+          role="img"
+          className="flex gap-4 mb-8"
+          aria-label={`Step ${stepIndex + 1} of ${steps.length}`}
+        >
           {steps.map((id) => (
             <div
               key={id}
@@ -320,26 +342,22 @@ export function IntroBubble({
           ))}
         </div>
 
-        <div className="text-xl mb-8 text-accent-bright pr-20">{titles[step]}</div>
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-xl font-normal m-0 mb-8 text-accent-bright pr-20 outline-none"
+        >
+          {titles[step]}
+        </h2>
 
         {step === 'welcome' && (
-          <p className="text-sm m-0 mb-8">
-            In this office, your AI agents become tiny pixel characters: they type at their desks
-            while they work, wander off when they're done, and speak up when they need you.
-          </p>
-        )}
-
-        {step === 'claudeCode' && (
           <>
             <p className="text-sm m-0 mb-8">
-              The office watches your Claude Code sessions and brings them to life in here. New to
-              Claude Code? Download it first:
+              Each Claude Code session you run shows up here as a character, and so do its
+              sub-agents and teammates. Agents sit together with their team.
             </p>
-            <div className="text-sm bg-btn-bg border-2 border-border py-4 px-8 mb-8 select-all">
-              {CLAUDE_CODE_INSTALL_COMMAND}
-            </div>
             <p className="text-sm m-0 mb-8">
-              For more info, visit{' '}
+              New to Claude Code? Install it first (
               <a
                 href={CLAUDE_CODE_URL}
                 target="_blank"
@@ -348,8 +366,41 @@ export function IntroBubble({
               >
                 claude.com/claude-code
               </a>
+              ):
             </p>
+            <div className="text-sm bg-btn-bg border-2 border-border py-4 px-8 mb-8 select-all">
+              {CLAUDE_CODE_INSTALL_COMMAND}
+            </div>
           </>
+        )}
+
+        {step === 'teams' && (
+          <p className="text-sm m-0 mb-8">
+            Set up teams in Settings → Teams. Each team gets its own room (an Area in the Layout
+            editor) and a colour. Badges on the characters show each agent's role and team.
+          </p>
+        )}
+
+        {step === 'needsYou' && (
+          <p className="text-sm m-0 mb-8">
+            The board lists who is waiting on you first, then who is working, who is done and who
+            has ended. Click a name to find that agent in the office.
+          </p>
+        )}
+
+        {step === 'challenges' && (
+          <p className="text-sm m-0 mb-8">
+            When work is handed to another agent, a document travels with it. Reviewers stamp PASS
+            or FAIL with their evidence, and a warning shows after 2 review rounds.
+          </p>
+        )}
+
+        {step === 'safe' && (
+          <p className="text-sm m-0 mb-8">
+            The office only watches: it never controls your agents unless you start it with
+            --allow-control. Secrets are hidden before anything is shown, and it runs only on this
+            computer.
+          </p>
         )}
 
         {step === 'usage' &&
@@ -385,19 +436,7 @@ export function IntroBubble({
               </p>
             ) : null}
             <p className="text-sm m-0 mb-8">
-              Enjoy your new office! Questions, ideas, or pixel art to show off? Come hang out in
-              our Discord.
-            </p>
-            <p className="text-base text-center m-0 mt-12 mb-12">
-              <a
-                href={DISCORD_INVITE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-8 text-accent-bright hover:text-accent no-underline"
-              >
-                <DiscordIcon />
-                Join our Discord!
-              </a>
+              Enjoy your office! You can set up teams any time from Settings → Teams.
             </p>
           </>
         )}

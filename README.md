@@ -1,117 +1,93 @@
-<h1 align="center">
-  <a href="https://github.com/pixel-agents-hq/pixel-agents/discussions">
-    <img src="webview-ui/public/banner.png" alt="Pixel Agents" width="728">
-  </a>
-</h1>
-<div align="center">
+# TweenMe Agents
 
-[![version](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Fpablodelucca%2F3cd28398fa4a2c0a636e1d51d41aee39%2Fraw%2Fversion.json)](https://github.com/pixel-agents-hq/pixel-agents/releases)
-[![marketplaces](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Fpablodelucca%2F3cd28398fa4a2c0a636e1d51d41aee39%2Fraw%2Finstalls.json)](https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents)
-[![npm downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Fpablodelucca%2F3cd28398fa4a2c0a636e1d51d41aee39%2Fraw%2Fnpm-downloads.json)](https://www.npmjs.com/package/pixel-agents)
-[![stars](https://img.shields.io/github/stars/pixel-agents-hq/pixel-agents?logo=github&color=0183ff&style=flat)](https://github.com/pixel-agents-hq/pixel-agents/stargazers)
-[![license](https://img.shields.io/github/license/pixel-agents-hq/pixel-agents?color=0183ff&style=flat)](https://github.com/pixel-agents-hq/pixel-agents/blob/main/LICENSE)
-[![discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white&style=flat)](https://discord.gg/Yk7jXebv9H)
+A local office where your team watches its Claude Code agents work. Each session, sub-agent and teammate is a pixel character; agents sit with their team (Backend, Frontend, Reviewers…), a board shows who needs you, and handoffs and PASS/FAIL reviews show up as documents and stamps. It runs on your own machine, only watches by default, and redacts secrets before anything is shown.
 
-</div>
+> **Fork of [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents)** by Pablo De Lucca (MIT). The office, characters, layout editor and hooks are theirs; this fork adds teams, the Needs-you board, challenges and a read-only security baseline. See [Credits](#credits).
 
-<div align="center">
-<a href="https://pixel-agents.com">🌐 Website</a> • <a href="https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents">🛒 VS Code</a> • <a href="https://open-vsx.org/extension/pablodelucca/pixel-agents">🛒 Open VSX</a> • <a href="https://www.npmjs.com/package/pixel-agents">📦 npm</a> • <a href="https://discord.gg/Yk7jXebv9H">👾 Discord</a> • <a href="CONTRIBUTING.md">🤝 Contributing</a> • <a href="CHANGELOG.md">📋 Changelog</a>
-</div>
+![Office screenshot (upstream)](webview-ui/public/office.png)
 
-<br/>
+## 5-minute setup (macOS)
 
-Pixel Agents turns the AI coding agents running in your terminals into animated pixel-art characters working in a tiny office. They walk to their desks, sit down, type when they're editing files, read when they're searching, and flag you visually when they're stuck waiting for input. The office is also where you run them: launch an agent into a project, pick its character, and see how much context it has left.
-
-It ships in two forms from the same codebase:
-
-- **Standalone CLI** — `npx pixel-agents` starts a local server and serves the same office as a browser app, useful for tmux, remote, and non-VS Code workflows.
-- **VS Code extension** — [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents) and [Open VSX](https://open-vsx.org/extension/pablodelucca/pixel-agents). Agents launch into VS Code terminals; characters render in the panel area.
-
-Claude Code is supported today; Codex, Gemini, Cursor, and others are on the roadmap. Want to add support for your favourite CLI? Join our [Discord](https://discord.gg/Yk7jXebv9H) and let us know!
-
-![Pixel Agents screenshot](webview-ui/public/office.png)
-
-## Features
-
-- **One agent, one character** — every agent terminal gets its own animated character
-- **Live activity tracking** — characters animate based on what the agent is actually doing (writing, reading, running commands). Sub-agents and teammates show up as their own characters
-- **Notifications** — speech bubbles, plus optional chimes, when an agent needs input or permission or finishes its turn
-- **Office layout editor** — design your office with floors, walls, furniture, and named Areas; layouts are saved across windows, export as JSON, and take external asset packs
-- **Your own team** — design your agents: a wardrobe of bodies, hair, clothes and accessories, colour pickers, a pixel editor, and custom items. The pixel art is based on the amazing work of [JIK-A-4, Metro City](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack).
-- **In the browser and on your phone** — the standalone office launches agents into an embedded terminal. On a phone, via Tailscale, it can become an app with the office and the terminal a swipe apart
-- **Recent conversations** — past sessions listed per Directory, resumed with one click as the character they had
-- **Usage and context bars** — health bars for your plan limits, and one on every agent for the context it has left
-- **Office radio** — procedural 8-bit background music with moods and shareable song codes
-
-<p align="center">
-  <img src="webview-ui/public/characters.png" alt="Pixel Agents characters" width="600" style="image-rendering: pixelated;">
-</p>
-
-## Requirements
-
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured
-- **VS Code extension:** VS Code 1.105.0 or later
-- **Standalone CLI:** Node.js 20 or later
-- Windows, Linux, or macOS
-
-## Getting Started
-
-The VS Code extension and the standalone CLI can run side by side: both share the office layout but keep separate agents and settings.
-
-### VS Code extension
-
-1. Install Pixel Agents from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents) or [Open VSX](https://open-vsx.org/extension/pablodelucca/pixel-agents).
-2. Open the **Pixel Agents** panel beside the terminal.
-3. Click **+** (bottom left) to open its drawer of **Directories**, then click one to launch Claude Code in it. The drawer is empty at first: turn on **Settings → Show Workspace Folders**, or add a folder with **+ Directory** (see [Directories](#directories) below).
-
-To use Claude with `--dangerously-skip-permissions`, turn on **Settings → Skip Permissions**. It stays on for every agent launched from that host until you turn it off. Only use this when you accept the security implications.
-
-Pixel Agents also detects Claude sessions started outside the extension. Turn on **Settings → Watch All Sessions** to include sessions from other workspaces.
-
-### Standalone CLI
-
-Run Pixel Agents from anywhere:
+You need **Node.js 22** (see `.nvmrc`; `nvm use` picks it) and **[Claude Code](https://code.claude.com/docs)** installed and signed in. Then:
 
 ```bash
-npx pixel-agents
+git clone https://github.com/PekxSovann/agent-lens.git
+cd agent-lens
+npm ci
+npm run build
+node dist/cli.js
 ```
 
-The CLI prints a local URL. Click **+** to open the drawer of Directories: add one with **+ Directory**, or turn on **Settings → Show Start Directory** to list the folder you started in. Pick a Directory to launch Claude Code in the browser's embedded terminal (on a phone, tap the **+** card). Sessions started in your own terminal show up too. To install globally:
+The CLI prints `TweenMe Agents server running at http://127.0.0.1:<port>/?token=…`. Open that URL. Measured on a clean clone with an empty npm cache (macOS, Node 22): 40 seconds from `git clone` to the server answering (`npm ci` 14 s, `npm run build` 24 s; your network decides the first).
 
-```bash
-npm install --global pixel-agents
-pixel-agents
+Fix the port so bookmarks keep working: `node dist/cli.js --port 3100`. Stop it with Ctrl+C.
+
+### Approve the hooks (once, in the browser)
+
+On first open, the intro tour ends with **Install Hooks**. Nothing is written until you click it. It adds **one command hook** (`node ~/.pixel-agents/hooks/claude-hook.js`) for Claude Code's events to your **global** `~/.claude/settings.json`, keeps your other settings, and saves a one-time backup as `settings.json.pixel-agents.backup`. The hook sends each event to the server on this machine; if the server isn't running, Claude Code is not slowed down or blocked.
+
+To remove it: **Settings → Instant Detection (Hooks)** off. By hand: delete the entries pointing at `~/.pixel-agents/hooks/claude-hook.js` from `~/.claude/settings.json`. Without hooks the office still works, more slowly, by reading transcripts under `~/.claude/projects/`.
+
+### Flags
+
+| Flag                    | What it does                                                                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port, -p <n>`        | Port to listen on (default: a free one, so the URL changes each run).                                                                    |
+| `--host <addr>`         | Address to bind (default `127.0.0.1`). Anything else exposes the office to your network; prefer `--allowed-host` behind Tailscale Serve. |
+| `--allowed-host <name>` | Also accept this host name, e.g. your Tailscale name. Repeatable.                                                                        |
+| `--no-terminal`         | No embedded terminal: agents can't be launched from the browser.                                                                         |
+| `--allow-control`       | Let the tokened browser launch, resume and close agents, use the terminal and skip-permissions mode. **Off by default.**                 |
+| `--public-view`         | Let browsers **without** the token watch (read-only). Off by default: every connection needs the token.                                  |
+| `--rotate-token`        | Replace the token. Every old URL and bookmark stops working.                                                                             |
+| `--help`                | List the flags.                                                                                                                          |
+
+## Teams
+
+A team is a specialty: a name, a colour, its members (subagent types from `.claude/agents/` or agent-team teammate names) and the Areas (rooms) it sits in. Characters get a badge with their role (lead, clarifier, explorer, builder, tester, reviewer, security) and team.
+
+- **Wizard:** **Settings → Teams** in the tokened browser. It lists the agents found in the project's `.claude/agents/`, checks colours for contrast and colour-blindness, and saves `agentoffice.config.json` in the project.
+- **By hand:** put `agentoffice.config.json` at the project root (commit it to share it with your team):
+
+```json
+{
+  "version": 1,
+  "teams": [
+    {
+      "id": "backend",
+      "name": "Backend",
+      "color": "#0072B2",
+      "members": ["backend-builder-a", "backend-builder-b", "code-reviewer"],
+      "areas": ["Backend"]
+    }
+  ],
+  "roles": { "code-reviewer": "reviewer" }
+}
 ```
 
-Use a fixed address or port when needed:
+`version` must be `1`, `color` is `#rrggbb`, names are up to 40 characters. `roles` overrides the role guessed from an agent's name. Bad entries are skipped and listed in the Teams panel. Then paint an Area with the same label (`Backend`) in the **Layout** editor so the team sits together.
 
-```bash
-pixel-agents --port 3100
-pixel-agents --host 127.0.0.1 --port 3100
-pixel-agents --no-terminal
-pixel-agents --help
-```
+## Challenge kit
 
-The printed URL carries a `?token=`. Without it you can watch the office in a sort of read-only mode: no agents can be launched, terminals are not shown, and layout and settings cannot be edited. The token is kept in `~/.pixel-agents/standalone-token`, so a bookmark keeps working if you also fix `--port`. Treat the URL as a secret: whoever holds it can do all of the above.
+[examples/challenge-kit](examples/challenge-kit) has two backend builders and a reviewer that plan independently, challenge each other's plan, then get a PASS/FAIL review. Copy it into a project and run its prompt in an interactive `claude` session (agent teams don't start in `claude -p`). In the office: a document travels with each handoff, the reviewer's stamp shows PASS or FAIL with its evidence, and a "Review round N" chip warns after 2 rounds.
 
-### On your phone, via Tailscale
+## Security model
 
-1. Install [Tailscale](https://tailscale.com/download) on the computer running Pixel Agents and on your phone, both signed in to the same tailnet.
-2. Start the server on a fixed port, allowing the computer's tailnet name:
+- **Read-only by default.** The office watches; it never launches, resumes, closes or types into agents unless started with `--allow-control`. The one write it asks for is the hook install above, after you approve it. Layout, character and team edits only touch `~/.pixel-agents` and your project's `agentoffice.config.json`.
+- **Token.** Every page and WebSocket connection needs the `?token=` from the printed URL (kept in `~/.pixel-agents/standalone-token`, file mode 0600). Treat the URL as a secret. Host names other than localhost, the bind address and `--allowed-host` are refused. No CORS; `/api/health` shows the process id only with the token. Data files in `~/.pixel-agents` are 0600.
+- **Redaction.** API keys, tokens, passwords and similar secrets in hook payloads, tool labels and titles are replaced before anything is stored or sent to a browser, with a last pass on every broadcast.
+- **Local only.** The server listens on `127.0.0.1`. There is no hosted version and nothing is sent anywhere else.
+- **Viewers** (`--public-view`, no token) see the office, agent names, redacted tool labels, teams and the board. They can't change anything and don't see your plan usage.
 
-   ```bash
-   pixel-agents --port 3100 --allowed-host my-computer.my-tailnet.ts.net
-   ```
+## Rolling it out to a team
 
-3. Serve it to your tailnet over HTTPS:
+Each developer clones the repo and runs it on their own machine, against their own Claude Code sessions; there is no shared server. Commit `agentoffice.config.json` (and `.claude/agents/`) to your project so everyone gets the same teams and colours. To let a colleague or your phone watch, use Tailscale: `node dist/cli.js --port 3100 --allowed-host my-mac.my-tailnet.ts.net --public-view`, then `tailscale serve --bg 3100`, and share `https://my-mac.my-tailnet.ts.net/` **without** the token. Only devices on your tailnet can reach it. Claude Code Enterprise admins may restrict hooks; without them the office falls back to transcripts.
 
-   ```bash
-   tailscale serve --bg 3100
-   ```
+## Credits
 
-4. On your phone, open `https://my-computer.my-tailnet.ts.net/?token=…` (the `?token=` from the URL the CLI printed) and add it to the home screen. The fixed port keeps that shortcut working across restarts.
+- [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) by Pablo De Lucca and contributors, MIT. This repo is a fork; the npm package name, the `pixel-agents` command and `~/.pixel-agents` paths keep upstream's names so installs stay compatible. Character art is based on [JIK-A-4, Metro City](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack).
+- Ideas (team rooms, a board of who needs you) from [claude-office](https://github.com/paulrobello/claude-office) by Paul Robello, MIT: reimplemented here, no code copied.
 
-Only devices on your tailnet can reach it.
+Everything below is upstream's documentation that still applies to this fork. For the VS Code extension, the npm package and upstream's community, see [upstream's README](https://github.com/pixel-agents-hq/pixel-agents#readme): the VS Code extension and `npx pixel-agents` install **upstream** Pixel Agents, not this fork.
 
 ## Customizing the Office
 
@@ -135,18 +111,6 @@ Open the roster from the arrow beside **+** and press a character's pencil (or *
 
 Picking a character in the roster and then a Directory launches an agent as that character. In a Directory's settings you can also list its default characters, so its agents are recognisable at a glance.
 
-## Where This Is Going
-
-The vision is to play a game and build a product. Two goals follow from it: to build a familiar, intuitive interface for running and orchestrating a lot of agents; and to make the hours you spend doing it feel less like administration and more like play.
-
-Three things get there, and they are happening in parallel, not in sequence:
-
-- **Actually a game.** Scores for whatever you care about. Furniture that _does_ things. Offices you open like save files, one per project.
-- **Expand the orchestration frontier.** Embedded orchestration. Form a team by dragging a box around them. Hand work between agents. Point them at a board and let them pick up tasks themselves.
-- **Everywhere, with everything.** Today it's Claude Code in VS Code or the browser. It should be whatever agent you run, wherever you work. A new CLI is a subdirectory, not a rewrite — this is where help is most useful right now.
-
-Most of this is still ahead. See [Issues](https://github.com/pixel-agents-hq/pixel-agents/issues) and [Discussions](https://github.com/pixel-agents-hq/pixel-agents/discussions) for what's open, and [CONTRIBUTING.md](CONTRIBUTING.md) to jump in.
-
 ## How It Works
 
 Pixel Agents uses two Claude Code detection paths:
@@ -162,38 +126,13 @@ To build from source, run the tests, or add support for another agent CLI, see [
 
 ## Troubleshooting
 
-- **Standalone will not start:** verify Node.js 20+, omit `--port` to choose a free port, or select another fixed port.
+- **Standalone will not start:** verify Node.js 22 (`.nvmrc`), omit `--port` to choose a free port, or select another fixed port.
 - **An agent is missing:** confirm **Settings → Instant Detection (Hooks)** is on and that the session belongs to the current workspace. Enable **Watch All Sessions** if needed.
 - **The UI looks disconnected:** open **Settings → Debug View** to inspect the server connection, transcript path, and latest agent data.
 - **Extension and standalone are both running:** this is supported. Current versions create separate files under `~/.pixel-agents/servers/`; stopping one does not remove the other.
 
-Still stuck? Ask in [Discord](https://discord.gg/Yk7jXebv9H) or open an [issue](https://github.com/pixel-agents-hq/pixel-agents/issues).
-
-## Community & Contributing
-
-Join the [Discord](https://discord.gg/Yk7jXebv9H) to chat with other users and follow development. Use [Issues](https://github.com/pixel-agents-hq/pixel-agents/issues) to report bugs or request features, and [Discussions](https://github.com/pixel-agents-hq/pixel-agents/discussions) for questions and ideas.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request and read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
-
-## Supporting the Project
-
-<a href="https://github.com/sponsors/pablodelucca">
-  <img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=github" alt="GitHub Sponsors">
-</a>
-<a href="https://ko-fi.com/pablodelucca">
-  <img src="https://img.shields.io/badge/Support-Ko--fi-ff5e5b?logo=ko-fi" alt="Ko-fi">
-</a>
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=pixel-agents-hq%2Fpixel-agents&type=date&legend=bottom-right">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=pixel-agents-hq/pixel-agents&type=date&theme=dark&legend=bottom-right&sealed_token=Vn3YGMuZ_HFZAf56zIUQGCBJDYtDq38sOReKlcxWklxR_ilwVLynb7CPraf5uPhnAU7fwHXXoO88tzLkq9tpEYIExl4N8tcXOmu0ehAXPu5DdXNwjixYsxb00LSfeJ25f_jLkcZcTpRKLKYOb9p4_dR1jjAyrWDs7aicdbqejaDtLcVyj-oSoKkBfrS5" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=pixel-agents-hq/pixel-agents&type=date&legend=bottom-right&sealed_token=Vn3YGMuZ_HFZAf56zIUQGCBJDYtDq38sOReKlcxWklxR_ilwVLynb7CPraf5uPhnAU7fwHXXoO88tzLkq9tpEYIExl4N8tcXOmu0ehAXPu5DdXNwjixYsxb00LSfeJ25f_jLkcZcTpRKLKYOb9p4_dR1jjAyrWDs7aicdbqejaDtLcVyj-oSoKkBfrS5" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=pixel-agents-hq/pixel-agents&type=date&legend=bottom-right&sealed_token=Vn3YGMuZ_HFZAf56zIUQGCBJDYtDq38sOReKlcxWklxR_ilwVLynb7CPraf5uPhnAU7fwHXXoO88tzLkq9tpEYIExl4N8tcXOmu0ehAXPu5DdXNwjixYsxb00LSfeJ25f_jLkcZcTpRKLKYOb9p4_dR1jjAyrWDs7aicdbqejaDtLcVyj-oSoKkBfrS5" />
- </picture>
-</a>
+Still stuck? Open an issue on this fork. Upstream's [issues](https://github.com/pixel-agents-hq/pixel-agents/issues) are for upstream Pixel Agents only.
 
 ## License
 
-Pixel Agents is available under the [MIT License](LICENSE).
+MIT, see [LICENSE](LICENSE). Pixel Agents © 2026 Pablo De Lucca; fork changes © 2026 TweenMe Agents contributors.
