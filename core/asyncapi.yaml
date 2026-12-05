@@ -109,6 +109,7 @@ components:
         - $ref: '#/components/schemas/TeamSetup'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
+        - $ref: '#/components/schemas/AgentTokens'
         # Layout
         - $ref: '#/components/schemas/LayoutLoaded'
         # Assets
@@ -173,6 +174,7 @@ components:
         - $ref: '#/components/schemas/SaveAreaMappings'
         - $ref: '#/components/schemas/SaveCardOrder'
         - $ref: '#/components/schemas/SetShowAreas'
+        - $ref: '#/components/schemas/SetShowTokens'
         - $ref: '#/components/schemas/SetBypassPermissions'
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SaveDirectory'
@@ -493,6 +495,43 @@ components:
         maxContextTokens:
           type: integer
 
+    TokenCounts:
+      description: |
+        Tokens from the transcript's per-request usage, summed. `cacheWrite` is
+        cache creation (5 min and 1 h together). Estimated: it counts what the
+        transcript records, nothing more.
+      type: object
+      additionalProperties: false
+      required: [input, output, cacheRead, cacheWrite]
+      properties:
+        input:
+          type: integer
+        output:
+          type: integer
+        cacheRead:
+          type: integer
+        cacheWrite:
+          type: integer
+
+    AgentTokens:
+      description: |
+        Running token total of an agent's transcript (or, with `parentToolId`,
+        of the sub-agent its lead spawned with that tool), deduplicated per API
+        request. Unlike `agentContextUsage` it only grows. Throttled to about
+        one per second per agent, and resent on connect.
+      type: object
+      additionalProperties: false
+      required: [type, id, tokens]
+      properties:
+        type:
+          const: agentTokens
+        id:
+          type: integer
+        parentToolId:
+          type: string
+        tokens:
+          $ref: '#/components/schemas/TokenCounts'
+
     LayoutLoaded:
       description: |
         Office layout (tiles, furniture, colors). `null` when no layout file or
@@ -775,6 +814,11 @@ components:
           description: >-
             Persistent per-host permission posture. While true, every launch on
             this host runs the CLI with its skip-permissions flag.
+        showTokens:
+          type: boolean
+          description: >-
+            Persistent per-host choice whether token counts show next to the
+            badges in the office. Off by default (absent = off).
         showHostDirectories:
           type: boolean
           description: >-
@@ -1953,6 +1997,17 @@ components:
       properties:
         type:
           const: setShowAreas
+        enabled:
+          type: boolean
+
+    SetShowTokens:
+      description: Toggle token counts next to the office badges.
+      type: object
+      additionalProperties: false
+      required: [type, enabled]
+      properties:
+        type:
+          const: setShowTokens
         enabled:
           type: boolean
 

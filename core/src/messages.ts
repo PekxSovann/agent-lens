@@ -31,6 +31,7 @@ export type ServerMessage =
   | ReviewRounds
   | TeamSetup
   | AgentContextUsage
+  | AgentTokens
   | LayoutLoaded
   | FurnitureAssetsLoaded
   | CharacterProfilesLoaded
@@ -87,6 +88,7 @@ export type ClientMessage =
   | SaveAreaMappings
   | SaveCardOrder
   | SetShowAreas
+  | SetShowTokens
   | SetBypassPermissions
   | SetShowHostDirectories
   | SaveDirectory
@@ -321,6 +323,20 @@ export interface AgentContextUsage {
   maxContextTokens: number;
 }
 
+export interface AgentTokens {
+  type: 'agentTokens';
+  id: number;
+  parentToolId?: string;
+  tokens: TokenCounts;
+}
+
+export interface TokenCounts {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
 export interface LayoutLoaded {
   type: 'layoutLoaded';
   layout: Record<string, any> | null;
@@ -482,6 +498,7 @@ export interface SettingsLoaded {
   externalAssetDirectories: string[];
   showAreas: boolean;
   bypassPermissions: boolean;
+  showTokens?: boolean;
   showHostDirectories: boolean;
 }
 
@@ -751,6 +768,11 @@ export interface SaveCardOrder {
 
 export interface SetShowAreas {
   type: 'setShowAreas';
+  enabled: boolean;
+}
+
+export interface SetShowTokens {
+  type: 'setShowTokens';
   enabled: boolean;
 }
 

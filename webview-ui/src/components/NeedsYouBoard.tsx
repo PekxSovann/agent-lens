@@ -2,7 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 
 import { STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
 import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
-import { BOARD_SECTIONS, type BoardBucket, type BoardRow, formatSince } from './board.js';
+import {
+  BOARD_SECTIONS,
+  type BoardBucket,
+  type BoardRow,
+  type boardTokenTotals,
+  formatSince,
+  formatTokens,
+  tokensLabel,
+  totalTokens,
+} from './board.js';
 import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
 
@@ -17,6 +26,11 @@ interface NeedsYouBoardProps {
   onSelect: (row: BoardRow) => void;
   /** Phone layout: the panel opens below the buttons, across the screen. */
   mobile?: boolean;
+  /** The summary line's token totals (boardTokenTotals). */
+  tokenTotals: ReturnType<typeof boardTokenTotals>;
+  /** Board option: token counts next to the office badges (persisted). */
+  showTokens: boolean;
+  onShowTokensChange: (show: boolean) => void;
 }
 
 const SECTION_TEXT: Record<BoardBucket, string> = {
@@ -37,6 +51,9 @@ export function NeedsYouBoard({
   onOpenChange,
   onSelect,
   mobile = false,
+  tokenTotals: totals,
+  showTokens,
+  onShowTokensChange,
 }: NeedsYouBoardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -115,6 +132,34 @@ export function NeedsYouBoard({
           }`}
           onKeyDown={onEscape}
         >
+          <div className="flex flex-col gap-2 text-sm" data-testid="board-tokens">
+            {totals && (
+              <p
+                className="m-0 text-text-muted"
+                title={`${tokensLabel(totals.all)}. Estimated from the transcripts. Your plan's 5-hour and weekly limits are on the usage bars.`}
+              >
+                Tokens (estimated): all {formatTokens(totalTokens(totals.all))}
+                {totals.teams.map((t) => (
+                  <span key={t.team} title={`${t.team}: ${tokensLabel(t.tokens)}`}>
+                    {' · '}
+                    {t.team} {formatTokens(totalTokens(t.tokens))}
+                  </span>
+                ))}
+                <span className="sr-only">
+                  {`. All agents: ${tokensLabel(totals.all)}`}
+                  {totals.teams.map((t) => `. ${t.team}: ${tokensLabel(t.tokens)}`).join('')}
+                </span>
+              </p>
+            )}
+            <label className="flex items-center gap-6 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showTokens}
+                onChange={(e) => onShowTokensChange(e.target.checked)}
+              />
+              Show tokens in the office
+            </label>
+          </div>
           {BOARD_SECTIONS.map(({ bucket, title, icon }) => {
             const rows = bucket === 'ended' ? ended : sections[bucket];
             return (
@@ -180,6 +225,26 @@ function BoardRowView({
         <span className="ml-auto text-xs text-text-muted shrink-0">{since}</span>
       </span>
       <span className="block text-sm text-text-muted truncate">{row.detail}</span>
+      {row.tokens && (
+        <span
+          className="block text-xs text-text-muted truncate"
+          title={
+            row.sessionTokens
+              ? `Own: ${tokensLabel(row.tokens)}. With its sub-agents: ${tokensLabel(row.sessionTokens)}`
+              : tokensLabel(row.tokens)
+          }
+          data-testid="board-row-tokens"
+        >
+          <span aria-hidden="true">
+            {formatTokens(totalTokens(row.tokens))} tokens est.
+            {row.sessionTokens && ` · session ${formatTokens(totalTokens(row.sessionTokens))}`}
+          </span>
+          <span className="sr-only">
+            {`Estimated ${tokensLabel(row.tokens)}`}
+            {row.sessionTokens && `, with its sub-agents ${tokensLabel(row.sessionTokens)}`}
+          </span>
+        </span>
+      )}
       {row.verdict && (
         <span
           className="block text-sm truncate"

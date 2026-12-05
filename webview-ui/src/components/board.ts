@@ -1,4 +1,9 @@
-import type { AgentEndReason, AgentRole, EndedAgent } from '../../../core/src/messages.js';
+import type {
+  AgentEndReason,
+  AgentRole,
+  EndedAgent,
+  TokenCounts,
+} from '../../../core/src/messages.js';
 import { ROLE_BADGE_TEXT } from '../office/badge.js';
 import type { ReviewStamp, RoundCount } from '../office/challenges.js';
 import { extractToolName } from '../office/toolUtils.js';
@@ -58,6 +63,10 @@ export interface BoardRow {
   verdict?: BoardVerdict;
   /** A lead's review rounds. */
   rounds?: RoundCount[];
+  /** Its own running token total (agentTokens). */
+  tokens?: TokenCounts;
+  /** A lead with sub-agents: its total plus theirs. */
+  sessionTokens?: TokenCounts;
 }
 
 export type BoardVerdict = Pick<ReviewStamp, 'verdict' | 'evidence' | 'reviewer'>;
@@ -75,6 +84,9 @@ export interface BoardLiveAgent {
   permissionBubble: boolean;
   verdict?: BoardVerdict;
   rounds?: RoundCount[];
+  tokens?: TokenCounts;
+  /** Its sub-agents' totals, finished ones included (subTokensOf). */
+  subTokens?: TokenCounts[];
 }
 
 export interface BoardSubagent {
@@ -88,6 +100,7 @@ export interface BoardSubagent {
   /** Its newest running tool's status text, if any. */
   activeStatus?: string;
   verdict?: BoardVerdict;
+  tokens?: TokenCounts;
 }
 
 const END_REASON_TEXT: Record<AgentEndReason, string> = {
@@ -160,6 +173,8 @@ export function buildBoard(
       endedAt: endedEntry?.endedAt,
       ...(a.verdict ? { verdict: a.verdict } : {}),
       ...(a.rounds?.length ? { rounds: a.rounds } : {}),
+      ...(a.tokens ? { tokens: a.tokens } : {}),
+      ...(a.subTokens?.length ? { sessionTokens: sumTokens([a.tokens, ...a.subTokens]) } : {}),
     });
     for (const s of subs) {
       out[bucket].push({
@@ -172,6 +187,7 @@ export function buildBoard(
         badge: s.badge,
         detail: s.permission ? 'Permission needed' : (s.activeStatus ?? 'Idle'),
         ...(s.verdict ? { verdict: s.verdict } : {}),
+        ...(s.tokens ? { tokens: s.tokens } : {}),
       });
     }
   }
@@ -234,4 +250,95 @@ export function formatSince(then: number, now: number): string {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
+}
+
+// -- Token counts (agentTokens). Counts, not money: the owner's plan is flat-priced. --
+
+export function sumTokens(list: Array<TokenCounts | undefined>): TokenCounts {
+  const t: TokenCounts = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  for (const x of list) {
+    if (!x) continue;
+    t.input += x.input;
+    t.output += x.output;
+    t.cacheRead += x.cacheRead;
+    t.cacheWrite += x.cacheWrite;
+  }
+  return t;
+}
+
+export const totalTokens = (t: TokenCounts): number =>
+  t.input + t.output + t.cacheRead + t.cacheWrite;
+
+/** 950, 12k, 1.2M: short enough for a badge. */
+export function formatTokens(n: number): string {
+  if (n < 1000) return String(n);
+  const [v, unit] = n < 999_500 ? [n / 1000, 'k'] : [n / 1_000_000, 'M'];
+  return `${v < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)}${unit}`;
+}
+
+/** "1.2M tokens (in 1.1k · out 80k · cache 900k read, 20k write)": tooltip and screen-reader text. */
+export function tokensLabel(t: TokenCounts): string {
+  const f = formatTokens;
+  return `${f(totalTokens(t))} tokens (in ${f(t.input)} · out ${f(t.output)} · cache ${f(t.cacheRead)} read, ${f(t.cacheWrite)} write)`;
+}
+
+/** agentTokens state, by badgeKey: an agent ("3") or its sub-agent ("3:toolu_x"). */
+export type TokensByKey = Record<string, TokenCounts>;
+
+const ownsKey = (id: number, key: string) => key.startsWith(`${id}:`);
+
+/** Every sub-agent total under a lead, the finished ones too (their entries stay). */
+export function subTokensOf(tokens: TokensByKey, id: number): TokenCounts[] {
+  return Object.entries(tokens)
+    .filter(([key]) => ownsKey(id, key))
+    .map(([, t]) => t);
+}
+
+/**
+ * Fold one agentTokens message in. Totals only grow, except when an agent moves to
+ * another transcript (the server starts it over): a smaller lead total drops its
+ * old sub-agents with it, they belonged to the previous session.
+ */
+export function applyAgentTokens(
+  prev: TokensByKey,
+  key: string,
+  id: number,
+  parentToolId: string | undefined,
+  tokens: TokenCounts,
+): TokensByKey {
+  const old = prev[key];
+  const reset = parentToolId === undefined && old && totalTokens(tokens) < totalTokens(old);
+  const next = reset ? dropAgentTokens(prev, id, true) : { ...prev };
+  next[key] = tokens;
+  return next;
+}
+
+/** Forget a closed agent's totals and its sub-agents' (or only the sub-agents'). */
+export function dropAgentTokens(prev: TokensByKey, id: number, subsOnly = false): TokensByKey {
+  return Object.fromEntries(
+    Object.entries(prev).filter(([key]) => !ownsKey(id, key) && (subsOnly || key !== String(id))),
+  );
+}
+
+/**
+ * The board's summary line: every total the office holds (closed agents are dropped
+ * on agentClosed, finished sub-agents stay), then per office team, biggest first.
+ * `teamOf` names a key's team; keys without one count only in `all`. Null when
+ * nothing has reported tokens yet.
+ */
+export function boardTokenTotals(
+  tokens: TokensByKey,
+  teamOf: (key: string) => string | undefined,
+): { all: TokenCounts; teams: Array<{ team: string; tokens: TokenCounts }> } | null {
+  const entries = Object.entries(tokens);
+  if (entries.length === 0) return null;
+  const byTeam = new Map<string, TokenCounts[]>();
+  for (const [key, t] of entries) {
+    const team = teamOf(key);
+    if (!team) continue;
+    byTeam.set(team, [...(byTeam.get(team) ?? []), t]);
+  }
+  const teams = [...byTeam].map(([team, list]) => ({ team, tokens: sumTokens(list) }));
+  teams.sort((a, b) => totalTokens(b.tokens) - totalTokens(a.tokens));
+  return { all: sumTokens(entries.map(([, t]) => t)), teams };
 }

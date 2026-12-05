@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Directory, EndedAgent, HooksConsentRequest } from '../../../core/src/messages.js';
+import type {
+  Directory,
+  EndedAgent,
+  HooksConsentRequest,
+  TokenCounts,
+} from '../../../core/src/messages.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
+import { applyAgentTokens, dropAgentTokens } from '../components/board.js';
 import { cardOrderOf } from '../components/cardBar.js';
 import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
 import { badgeKey } from '../office/badge.js';
@@ -158,6 +164,11 @@ interface ExtensionMessageState {
   setAreaMappings: (m: Record<string, string[]>) => void;
   showAreas: boolean;
   setShowAreas: (v: boolean) => void;
+  /** Running token totals (agentTokens), by badgeKey: an agent, or a sub-agent by parent + tool. */
+  agentTokens: Record<string, TokenCounts>;
+  /** Persisted: token counts next to the office badges. */
+  showTokens: boolean;
+  setShowTokens: (v: boolean) => void;
   /** Persisted permission posture for this host; the host applies it at launch. */
   bypassPermissions: boolean;
   setBypassPermissions: (v: boolean) => void;
@@ -244,6 +255,8 @@ export function useExtensionMessages(
   const consentRequest = consentQueue[0] ?? null;
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
+  const [agentTokens, setAgentTokens] = useState<Record<string, TokenCounts>>({});
+  const [showTokens, setShowTokens] = useState(false);
   const [bypassPermissions, setBypassPermissions] = useState(false);
   const [showHostDirectories, setShowHostDirectories] = useState(false);
   // Never sent under VS Code, so it stays false there.
@@ -529,6 +542,7 @@ export function useExtensionMessages(
         });
       } else if (msg.type === 'agentClosed') {
         closeAgent(os, msg.id as number);
+        setAgentTokens((prev) => dropAgentTokens(prev, msg.id as number));
       } else if (msg.type === 'existingAgents') {
         const incoming = msg.agents as number[];
         if (resyncPending) {
@@ -892,6 +906,7 @@ export function useExtensionMessages(
         if (typeof msg.showAreas === 'boolean') {
           setShowAreas(msg.showAreas as boolean);
         }
+        setShowTokens(msg.showTokens === true);
         if (typeof msg.bypassPermissions === 'boolean') {
           setBypassPermissions(msg.bypassPermissions as boolean);
         }
@@ -977,6 +992,18 @@ export function useExtensionMessages(
           msg.isTeamLead as boolean | undefined,
           msg.leadAgentId as number | undefined,
           msg.teamUsesTmux as boolean | undefined,
+        );
+      } else if (msg.type === 'agentTokens') {
+        const id = msg.id as number;
+        const parentToolId = msg.parentToolId as string | undefined;
+        setAgentTokens((prev) =>
+          applyAgentTokens(
+            prev,
+            badgeKey(id, parentToolId),
+            id,
+            parentToolId,
+            msg.tokens as TokenCounts,
+          ),
         );
       } else if (msg.type === 'agentContextUsage') {
         const id = msg.id as number;
@@ -1066,6 +1093,9 @@ export function useExtensionMessages(
     setAreaMappings,
     showAreas,
     setShowAreas,
+    agentTokens,
+    showTokens,
+    setShowTokens,
     bypassPermissions,
     setBypassPermissions,
     showHostDirectories,

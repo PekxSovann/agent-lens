@@ -17,6 +17,8 @@ export interface AdapterSettings {
   watchAllSessions: boolean;
   hooksInfoShown: boolean;
   showAreas: boolean;
+  /** Token counts next to the office badges. Off by default. */
+  showTokens: boolean;
   areaMappings: Record<string, string[]>;
   /** Permission posture for every launch on this host (the CLI's skip-permissions flag). */
   bypassPermissions: boolean;
@@ -37,6 +39,7 @@ export const ADAPTER_SETTING_KEYS = [
   'watchAllSessions',
   'hooksInfoShown',
   'showAreas',
+  'showTokens',
   'areaMappings',
   'bypassPermissions',
   'showHostDirectories',
@@ -94,6 +97,7 @@ const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   watchAllSessions: false,
   hooksInfoShown: false,
   showAreas: false,
+  showTokens: false,
   areaMappings: {},
   bypassPermissions: false,
   showHostDirectories: false,
@@ -221,6 +225,8 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
         : DEFAULT_ADAPTER_SETTINGS.hooksInfoShown,
     showAreas:
       typeof obj.showAreas === 'boolean' ? obj.showAreas : DEFAULT_ADAPTER_SETTINGS.showAreas,
+    showTokens:
+      typeof obj.showTokens === 'boolean' ? obj.showTokens : DEFAULT_ADAPTER_SETTINGS.showTokens,
     areaMappings: parseAreaMappings(obj.areaMappings),
     bypassPermissions:
       typeof obj.bypassPermissions === 'boolean'

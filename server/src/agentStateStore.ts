@@ -134,6 +134,7 @@ export class AgentStateStore {
     const agent = this.agents.get(id);
     if (!agent) return false;
     this.agents.delete(id);
+    clearTimeout(agent.tokensTimer); // a throttled agentTokens must not outlive it
     if (reason) this.emitter.emit('agentEnded', id, agent, reason);
     this.emitter.emit('agentRemoved', id);
     return true;

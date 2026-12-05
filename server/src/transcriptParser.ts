@@ -13,6 +13,7 @@ import {
   startPermissionTimer,
   startWaitingTimer,
 } from './timerManager.js';
+import { updateTokens } from './tokenUsage.js';
 import type { AgentState } from './types.js';
 
 /** Empty set used as safe fallback when no HookProvider is registered. */
@@ -208,6 +209,8 @@ export function processTranscriptLine(
 
     // -- Context window usage (drives every agent's context gauge) --
     updateContextUsage(agentId, agent, agents, record, hookProvider);
+    // -- Running token total (the board's token counts) --
+    updateTokens(agentId, agent, agents, record);
 
     // Resilient content extraction: support both record.message.content and record.content
     // Claude Code may change the JSONL structure across versions

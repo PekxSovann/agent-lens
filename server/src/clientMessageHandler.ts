@@ -122,6 +122,7 @@ const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
 const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 const KEY_HOOKS_INFO_SHOWN = 'pixel-agents.hooksInfoShown';
 const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
+const KEY_SHOW_TOKENS = 'pixel-agents.showTokens';
 const KEY_BYPASS_PERMISSIONS = 'pixel-agents.bypassPermissions';
 const KEY_SHOW_HOST_DIRECTORIES = 'pixel-agents.showHostDirectories';
 
@@ -153,6 +154,7 @@ const ALLOWED_WITHOUT_CONTROL: ReadonlySet<string> = new Set([
   'setGhostHeadlessAgents',
   'setWatchAllSessions',
   'setShowAreas',
+  'setShowTokens',
   'setShowHostDirectories',
   'setHooksInfoShown',
   'setHooksEnabled',
@@ -536,6 +538,11 @@ export function handleClientMessage(
       break;
     }
 
+    case 'setShowTokens': {
+      if (typeof msg.enabled === 'boolean') adapter?.setSetting(KEY_SHOW_TOKENS, msg.enabled);
+      break;
+    }
+
     case 'setBypassPermissions': {
       if (typeof msg.enabled !== 'boolean' || !adapter) break;
       adapter.setSetting(KEY_BYPASS_PERMISSIONS, msg.enabled);
@@ -892,6 +899,7 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
     hooksInfoShown: adapter?.getSetting(KEY_HOOKS_INFO_SHOWN, false) ?? false,
     externalAssetDirectories: readConfig().externalAssetDirectories,
     showAreas: adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false,
+    showTokens: adapter?.getSetting(KEY_SHOW_TOKENS, false) ?? false,
     bypassPermissions: adapter?.getSetting(KEY_BYPASS_PERMISSIONS, false) ?? false,
     showHostDirectories: adapter?.getSetting(KEY_SHOW_HOST_DIRECTORIES, false) ?? false,
   } as const;
@@ -934,6 +942,7 @@ function refuseReadOnly(
     case 'setGhostHeadlessAgents':
     case 'setWatchAllSessions':
     case 'setShowAreas':
+    case 'setShowTokens':
     case 'setBypassPermissions':
     case 'setShowHostDirectories':
       send(settingsSnapshot(ctx.store.getAdapter()));

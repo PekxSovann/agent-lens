@@ -8,8 +8,10 @@ import {
   agentLabel,
   badgeText,
   type BoardRow,
+  boardTokenTotals,
   buildBoard,
   type SinceEntry,
+  subTokensOf,
   trackSince,
 } from './components/board.js';
 import { BottomToolbar } from './components/BottomToolbar.js';
@@ -143,6 +145,9 @@ function App() {
     setAreaMappings,
     showAreas,
     setShowAreas,
+    agentTokens,
+    showTokens,
+    setShowTokens,
     bypassPermissions,
     setBypassPermissions,
     showHostDirectories,
@@ -332,6 +337,15 @@ function App() {
     transport.send({ type: 'setShowAreas', enabled: next });
   }, [showAreas, setShowAreas]);
 
+  // Board option "Show tokens": counts next to the office badges, persisted like Show Areas.
+  const onShowTokensChange = useCallback(
+    (next: boolean) => {
+      setShowTokens(next);
+      transport.send({ type: 'setShowTokens', enabled: next });
+    },
+    [setShowTokens],
+  );
+
   // When AREA_PAINT is active in the editor, force the overlay on even if the
   // user has toggled Show Areas off globally — they need to see what they're
   // editing. The selected area's overlay is alpha-bumped via activeAreaLabel.
@@ -465,6 +479,8 @@ function App() {
         permissionBubble: permissionBubbles[id] === true,
         verdict: stampFor(badgeKey(id), reviewStamps, liveSubKeys),
         rounds: roundsFor(id, reviewRounds),
+        tokens: agentTokens[badgeKey(id)],
+        subTokens: subTokensOf(agentTokens, id),
       };
     }),
     subagentCharacters.map((sub) => ({
@@ -478,10 +494,19 @@ function App() {
         ?.filter((t) => !t.done)
         .at(-1)?.status,
       verdict: reviewStamps[badgeKey(sub.parentAgentId, sub.parentToolId)],
+      tokens: agentTokens[badgeKey(sub.parentAgentId, sub.parentToolId)],
     })),
     endedAgents,
   );
   trackSince(boardEntered, boardSections, Date.now);
+  // A token total's team, remembered past its badge: a finished sub-agent's badge
+  // goes with it, its tokens stay in the team total.
+  const [tokenTeams] = useState(() => new Map<string, string>());
+  for (const key of Object.keys(agentTokens)) {
+    const team = boardOffice.badges.get(key)?.team?.name;
+    if (team) tokenTeams.set(key, team);
+  }
+  const tokenTotals = boardTokenTotals(agentTokens, (key) => tokenTeams.get(key));
   // A board row selects its character; an agent's row does what its card does
   // (its terminal pane only where control gave it one).
   const handleBoardSelect = useCallback(
@@ -656,6 +681,9 @@ function App() {
                   open={isBoardOpen}
                   onOpenChange={setIsBoardOpen}
                   onSelect={handleBoardSelect}
+                  tokenTotals={tokenTotals}
+                  showTokens={showTokens}
+                  onShowTokensChange={onShowTokensChange}
                   mobile
                 />
               </div>
@@ -671,6 +699,9 @@ function App() {
                 open={isBoardOpen}
                 onOpenChange={setIsBoardOpen}
                 onSelect={handleBoardSelect}
+                tokenTotals={tokenTotals}
+                showTokens={showTokens}
+                onShowTokensChange={onShowTokensChange}
               />
             </ZoomControls>
           )}
@@ -773,6 +804,7 @@ function App() {
               alwaysShowOverlay={alwaysShowOverlay}
               reviewStamps={reviewStamps}
               reviewRounds={reviewRounds}
+              agentTokens={showTokens ? agentTokens : undefined}
             />
           </div>
         </>

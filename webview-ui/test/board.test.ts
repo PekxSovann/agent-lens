@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import type { EndedAgent } from '../../core/src/messages.js';
 import {
+  applyAgentTokens,
   type BoardBucket,
   boardBucket,
   type BoardLiveAgent,
   type BoardRow,
+  boardTokenTotals,
   buildBoard,
+  dropAgentTokens,
   formatSince,
+  formatTokens,
   type SinceEntry,
+  subTokensOf,
+  tokensLabel,
   trackSince,
 } from '../src/components/board.js';
 
@@ -249,5 +255,84 @@ describe('buildBoard: review verdicts and rounds', () => {
     const [row] = buildBoard([live(1, { rounds: [] })], [], []).done;
     expect(row.verdict).toBeUndefined();
     expect(row.rounds).toBeUndefined();
+  });
+});
+
+describe('token counts', () => {
+  const t = (input: number, output = 0, cacheRead = 0, cacheWrite = 0) => ({
+    input,
+    output,
+    cacheRead,
+    cacheWrite,
+  });
+
+  it('formats short counts', () => {
+    expect(formatTokens(950)).toBe('950');
+    expect(formatTokens(1_234)).toBe('1.2k');
+    expect(formatTokens(80_400)).toBe('80k');
+    expect(formatTokens(999_700)).toBe('1M');
+    expect(formatTokens(1_250_000)).toBe('1.3M');
+  });
+
+  it('labels the breakdown', () => {
+    expect(tokensLabel(t(1_100, 80_000, 900_000, 20_000))).toBe(
+      '1M tokens (in 1.1k · out 80k · cache 900k read, 20k write)',
+    );
+  });
+
+  it('gives a lead its session total from every sub-agent entry, finished ones included', () => {
+    const tokens = { '1': t(10), '1:live': t(100), '1:gone': t(1_000), '2': t(5), '12:x': t(7) };
+    const sections = buildBoard(
+      [
+        live(1, { tokens: tokens['1'], subTokens: subTokensOf(tokens, 1) }),
+        live(2, { tokens: tokens['2'], subTokens: subTokensOf(tokens, 2) }),
+      ],
+      [
+        {
+          id: -1,
+          parentAgentId: 1,
+          parentToolId: 'live',
+          label: 'sub',
+          permission: false,
+          tokens: t(100),
+        },
+      ],
+      [],
+    );
+    expect(sections.done.find((r) => r.id === 1)!.sessionTokens).toEqual(t(1_110));
+    expect(sections.done.find((r) => r.id === 2)!.sessionTokens).toBeUndefined();
+  });
+
+  it('sums every total, then per team, biggest first', () => {
+    const teams: Record<string, string> = { '1': 'Build', '1:gone': 'Review', '2': 'Review' };
+    expect(
+      boardTokenTotals({ '1': t(10), '1:gone': t(100), '2': t(5), '3': t(1) }, (k) => teams[k]),
+    ).toEqual({
+      all: t(116),
+      teams: [
+        { team: 'Review', tokens: t(105) },
+        { team: 'Build', tokens: t(10) },
+      ],
+    });
+  });
+
+  it('has no totals before any tokens', () => {
+    expect(boardTokenTotals({}, () => undefined)).toBeNull();
+  });
+
+  it('only grows, except a lead starting over drops its old sub-agents', () => {
+    let s = applyAgentTokens({}, '1', 1, undefined, t(10));
+    s = applyAgentTokens(s, '1:a', 1, 'a', t(50));
+    s = applyAgentTokens(s, '1', 1, undefined, t(20));
+    expect(s).toEqual({ '1': t(20), '1:a': t(50) });
+    s = applyAgentTokens(s, '1', 1, undefined, t(0));
+    expect(s).toEqual({ '1': t(0) });
+  });
+
+  it("forgets a closed agent and its sub-agents, nobody else's", () => {
+    expect(dropAgentTokens({ '1': t(1), '1:a': t(2), '12': t(3), '12:b': t(4) }, 1)).toEqual({
+      '12': t(3),
+      '12:b': t(4),
+    });
   });
 });

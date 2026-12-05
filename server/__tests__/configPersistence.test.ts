@@ -244,6 +244,15 @@ describe('configPersistence: areas', () => {
       expect(reloaded.standalone.areaMappings).toEqual({ backend: ['Platform'] });
     });
 
+    it('round-trips showTokens, off by default', () => {
+      expect(readConfig().standalone.showTokens).toBe(false);
+      const cfg = readConfig();
+      cfg.standalone.showTokens = true;
+      writeConfig(cfg);
+      expect(readConfig().standalone.showTokens).toBe(true);
+      expect(readConfig().vscode.showTokens).toBe(false);
+    });
+
     it('coerces a hand-edited config.json with malformed areaMappings into defaults', () => {
       const configDir = path.join(tempHome, '.pixel-agents');
       fs.mkdirSync(configDir, { recursive: true });

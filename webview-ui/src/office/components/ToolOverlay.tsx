@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import type { TokenCounts } from '../../../../core/src/messages.js';
+import { formatTokens, tokensLabel, totalTokens } from '../../components/board.js';
 import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import {
@@ -68,6 +70,8 @@ interface ToolOverlayProps {
   reviewStamps: Record<string, ReviewStamp>;
   /** Review rounds per lead. */
   reviewRounds: Record<number, Record<string, number>>;
+  /** Token totals by badgeKey, only while the board's "Show tokens" is on. */
+  agentTokens?: Record<string, TokenCounts>;
 }
 
 /** Derive a short human-readable activity string from tools/status */
@@ -136,6 +140,7 @@ export function ToolOverlay({
   alwaysShowOverlay,
   reviewStamps,
   reviewRounds,
+  agentTokens,
 }: ToolOverlayProps) {
   // The frame's time (ms epoch): re-renders every frame, and times the review stamps.
   const [now, setNow] = useState(0);
@@ -233,9 +238,10 @@ export function ToolOverlay({
         const stamp = stampFor(ownKey, reviewStamps, liveSubKeys);
         const shownStamp = stamp && stamp.until > now ? stamp : undefined;
         const rounds = isSub ? [] : roundsFor(id, reviewRounds);
+        const tokens = agentTokens?.[ownKey];
         // At the feet, always shown: the role badge (role text + office team name on the
         // team's colour, never the colour alone), then a review stamp and round chips.
-        const badgeNode = (look || shownStamp || rounds.length > 0) && (
+        const badgeNode = (look || shownStamp || rounds.length > 0 || tokens) && (
           <div
             className="absolute -translate-x-1/2 pointer-events-none flex flex-col items-center gap-2 leading-none whitespace-nowrap"
             style={{
@@ -297,6 +303,22 @@ export function ToolOverlay({
                 {roundText(r)}
               </div>
             ))}
+            {tokens && (
+              <div
+                className="px-3 pb-2"
+                style={{
+                  background: ROUND_CHIP_FILL,
+                  color: STAMP_TEXT,
+                  border: `2px solid ${BADGE_OUTLINE_COLOR}`,
+                }}
+                title={tokensLabel(tokens)}
+                data-testid="agent-tokens"
+                data-agent-id={id}
+              >
+                <span aria-hidden="true">{formatTokens(totalTokens(tokens))} tok</span>
+                <span className="sr-only">{tokensLabel(tokens)}</span>
+              </div>
+            )}
           </div>
         );
 

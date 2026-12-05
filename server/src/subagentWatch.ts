@@ -19,11 +19,13 @@
 
 import type * as fs from 'fs';
 
+import type { TokenCounts } from '../../core/src/messages.js';
 import { createAgentState } from './agentState.js';
 import { AgentStateStore } from './agentStateStore.js';
 import { readNewLines, startFileWatching } from './fileWatcher.js';
 import { pathsMatch } from './pathKey.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from './timerManager.js';
+import { flushTokens } from './tokenUsage.js';
 import type { AgentState } from './types.js';
 
 /** Shadow ids start far above any real agent id. The transcript parser's
@@ -126,6 +128,9 @@ export class SubagentWatch {
   }
 
   private remove(id: number): void {
+    // Its last total may still sit in the throttle: send it while the key still translates.
+    const shadow = this.store.get(id);
+    if (shadow) flushTokens(id, shadow, this.store);
     this.fileWatchers.get(id)?.close();
     this.fileWatchers.delete(id);
     const pt = this.pollingTimers.get(id);
@@ -139,7 +144,8 @@ export class SubagentWatch {
   }
 
   /** Re-emit shadow-store activity on the main store as subagent* messages.
-   *  Everything not listed here (agentTokenUsage, agentTeamInfo, the shadow's
+   *  agentTokens is re-keyed to (lead, spawn tool) like the rest.
+   *  Everything not listed here (agentContextUsage, agentTeamInfo, the shadow's
    *  own nested subagent* messages) is deliberately dropped: the sub-character
    *  has no context gauge, no team badge, and no sub-sub-characters.
    *
@@ -182,6 +188,19 @@ export class SubagentWatch {
         if (message.status === 'waiting') {
           this.finishSubTurn(shadowId, leadId, spawnToolUseId);
         }
+        break;
+      }
+      case 'agentTokens': {
+        // The lead keeps its sub-agents' totals: resent on connect after the watch ends.
+        const tokens = message.tokens as TokenCounts;
+        const lead = this.mainStore.get(leadId);
+        if (lead) (lead.subagentTokens ??= new Map()).set(spawnToolUseId, tokens);
+        this.mainStore.broadcast({
+          type: 'agentTokens',
+          id: leadId,
+          parentToolId: spawnToolUseId,
+          tokens,
+        });
         break;
       }
       case 'agentToolPermission': {

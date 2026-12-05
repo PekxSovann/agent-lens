@@ -1,5 +1,6 @@
 import type * as vscode from 'vscode';
 
+import type { TokenCounts } from '../../core/src/messages.js';
 import type { BackgroundSpawns } from './backgroundSpawns.js';
 
 export interface AgentState {
@@ -73,6 +74,20 @@ export interface AgentState {
   /** True once the office was told this agent's context (agentContextUsage),
    *  so a 0 after /clear is a real reading, re-sent on every connect. */
   contextReported?: boolean;
+
+  // -- Token totals (server/src/tokenUsage.ts) --
+  /** Running total of this transcript's usage, absent until a usage record is read. */
+  tokens?: TokenCounts;
+  /** Request ids already counted (the same response is logged once per content block). */
+  countedRequests?: Set<string>;
+  /** Last agentTokens broadcast (ms epoch) and the pending trailing one, for the throttle. */
+  tokensSentAt?: number;
+  tokensTimer?: ReturnType<typeof setTimeout>;
+  /** Totals of this lead's watched sub-agents, by spawning tool id: kept here so
+   *  a reconnecting office gets them after the sub-agent's watch has stopped. */
+  subagentTokens?: Map<string, TokenCounts>;
+  /** The transcript whose earlier history was (or is being) counted, so it is read once. */
+  tokensSeededFile?: string;
 
   // -- Agent Teams --
   teamName?: string;
