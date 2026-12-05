@@ -1,6 +1,7 @@
 const debug = process.env.PIXEL_AGENTS_DEBUG !== '0';
 
 import type { HookProvider } from '../../core/src/provider.js';
+import { nextEventSeq } from './agentState.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { launchSpawn, readCompletionNotices } from './backgroundSpawns.js';
 import { TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
@@ -233,6 +234,7 @@ export function processTranscriptLine(
         agent.awaitingInput = false;
         agent.turnActive = true;
         agent.hadToolsInTurn = true;
+        agent.promptSeq = nextEventSeq();
         agents.broadcast({ type: 'agentStatus', id: agentId, status: 'active' });
         let hasNonExemptTool = false;
         for (const block of blocks) {
@@ -575,6 +577,8 @@ export function processTranscriptLine(
       agent.turnActive = false;
       agent.permissionSent = false;
       agent.hadToolsInTurn = false;
+      // A real turn end, unless hooks speak for this agent (a late line must not count).
+      if (!agent.hookDelivered) agent.turnEndSeq = nextEventSeq();
       // Skip status post when hooks already handled it
       if (!agent.hookDelivered) {
         agents.broadcast({

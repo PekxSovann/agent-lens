@@ -14,6 +14,7 @@ import {
   handleCharacterProfilesClientMessage,
   refusedSaveAnswer,
 } from './characterProfilesPersistence.js';
+import type { Chat } from './chat.js';
 import {
   getHooksConsent,
   getHooksEnabled,
@@ -120,6 +121,8 @@ export interface ClientMessageContext {
   challenges?: Challenges;
   /** Answer cards (standalone with --allow-control only). Absent = none. */
   replies?: Replies;
+  /** Chat to the lead (standalone with --allow-control only). Absent = none. */
+  chat?: Chat;
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
@@ -261,6 +264,11 @@ export function handleClientMessage(
       break;
     case 'replyRelease':
       ctx.replies?.release(msg.id);
+      break;
+
+    // Chat to the lead. Not in ALLOWED_WITHOUT_CONTROL either; chat.ts validates the rest.
+    case 'chatSend':
+      ctx.chat?.send(msg); // its status is broadcast to every control-allowed office
       break;
 
     case 'launchAgent': {
@@ -702,6 +710,10 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     readOnly: ctx.privileged !== true,
     // Agent control (--allow-control): the office hides what the server would refuse.
     controlAllowed: ctx.privileged === true && ctx.allowControl === true,
+    // Chat to the lead: only said when allowed (absent = no message box).
+    ...(ctx.privileged === true && ctx.allowControl === true && ctx.chat
+      ? { chatAllowed: true }
+      : {}),
   });
 
   // 1. Provider capabilities (must arrive before any agent messages)
@@ -812,6 +824,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // 4a-ter. Usage bars: the operator's account usage, privileged clients only.
   if (ctx.privileged && ctx.allowControl) {
     for (const message of ctx.replies?.pendingMessages() ?? []) send({ ...message });
+    for (const message of ctx.chat?.messages() ?? []) send({ ...message });
   }
   if (ctx.privileged) {
     for (const message of usageSnapshotMessages()) send({ ...message });

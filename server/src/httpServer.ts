@@ -7,6 +7,7 @@ import { agentCreatedMessage } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import type { Challenges } from './challenges.js';
+import { Chat, CHAT_BROADCAST_TYPES, CHAT_MAX_WS_PAYLOAD } from './chat.js';
 import type {
   AssetCache,
   ReloadAssetsSideEffect,
@@ -122,7 +123,13 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
 
   // No CORS: nothing cross-origin reads this server (the hook script is not a
   // browser, the SPA is same-origin), and reflecting any origin let any page read it.
-  await app.register(fastifyWebsocket);
+  // Chat to the lead (--allow-control) sends up to 4 images over the socket: an explicit
+  // cap that fits them instead of ws's 100 MiB default. Other servers keep the default.
+  const chatCapable = !options.embedded && options.allowControl === true;
+  await app.register(
+    fastifyWebsocket,
+    chatCapable ? { options: { maxPayload: CHAT_MAX_WS_PAYLOAD } } : {},
+  );
 
   // Static SPA serving (standalone mode only)
   if (!options.embedded && options.staticDir) {
@@ -145,14 +152,20 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
   // Answer cards exist only on a standalone server started with --allow-control.
   const replies =
     !options.embedded && options.allowControl === true ? new Replies(options.store) : undefined;
+  // Chat to the lead: same gate as answer cards.
+  const chat = replies && options.store ? new Chat(options.store, options.ptyManager) : undefined;
   if (replies) {
     registerReplyRoute(app, options.token, replies);
     // Before the listener closes: hand every held prompt back to its terminal.
     app.addHook('preClose', async () => replies.dispose());
   }
-  registerHookRoute(app, options);
+  if (chat) {
+    registerMessageRoute(app, options.token, chat);
+    app.addHook('preClose', async () => chat.dispose());
+  }
+  registerHookRoute(app, options, chat);
   registerUsageRoute(app, options);
-  registerWebSocketRoute(app, options, allowedHostnames, replies);
+  registerWebSocketRoute(app, options, allowedHostnames, replies, chat);
   registerTerminalRoutes(app, {
     token: options.token,
     allowedHostnames,
@@ -181,7 +194,11 @@ function registerHealthRoute(app: FastifyInstance, token: string): void {
 
 // ── Hook Events ────────────────────────────────────────────────
 
-function registerHookRoute(app: FastifyInstance, options: HttpServerOptions): void {
+function registerHookRoute(
+  app: FastifyInstance,
+  options: HttpServerOptions,
+  chat: Chat | undefined,
+): void {
   app.post<{
     Params: { providerId: string };
     Body: Record<string, unknown>;
@@ -204,6 +221,7 @@ function registerHookRoute(app: FastifyInstance, options: HttpServerOptions): vo
       const event = request.body;
 
       if (event.session_id && event.hook_event_name) {
+        if (providerId === 'claude') chat?.noteHook(event);
         options.onHookEvent?.(providerId, event);
       }
 
@@ -231,6 +249,20 @@ function registerReplyRoute(app: FastifyInstance, token: string, replies: Replie
       });
       const out = await replies.handleHook(body, aborted.signal);
       if (aborted.signal.aborted) return reply;
+      return out ? reply.code(200).send(out) : reply.code(204).send();
+    },
+  );
+}
+
+/** claude-hook.js --replies on Stop: a quick look for a message the owner queued for this
+ *  lead (chat.ts). 200 = Claude Code's {decision:"block",reason}; 204 = let it stop. */
+function registerMessageRoute(app: FastifyInstance, token: string, chat: Chat): void {
+  app.post<{ Body: Record<string, unknown> }>(
+    `${HOOK_API_PREFIX}/claude/message`,
+    { preHandler: bearerAuth(token) },
+    async (request, reply) => {
+      const body = request.body;
+      const out = body && typeof body === 'object' ? chat.stopHook(body) : null;
       return out ? reply.code(200).send(out) : reply.code(204).send();
     },
   );
@@ -272,6 +304,7 @@ function registerWebSocketRoute(
   options: HttpServerOptions,
   allowedHostnames: ReadonlySet<string>,
   replies: Replies | undefined,
+  chat: Chat | undefined,
 ): void {
   app.get('/ws', { websocket: true }, (socket, request) => {
     // CONNECTION gate. Embedded (VS Code) requires the Bearer token.
@@ -337,6 +370,7 @@ function registerWebSocketRoute(
       if (!privileged && PRIVILEGED_BROADCAST_TYPES.has(String(message.type))) return;
       // Answer cards: only tokened sockets of a control-allowed server (never viewers).
       if (!(privileged && replies) && CONTROL_BROADCAST_TYPES.has(String(message.type))) return;
+      if (!(privileged && chat) && CHAT_BROADCAST_TYPES.has(String(message.type))) return;
       safeSend(socket, message);
     };
 
@@ -367,6 +401,7 @@ function registerWebSocketRoute(
           schedules: options.schedules,
           challenges: options.challenges,
           replies,
+          chat,
         });
       } catch {
         // Malformed JSON, ignore

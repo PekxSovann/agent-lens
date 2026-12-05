@@ -378,7 +378,8 @@ describe('claude-hook.js --replies (answer cards)', () => {
       req.resume();
       req.on('end', () => {
         paths.push(req.url ?? '');
-        if (req.url === '/api/hooks/claude/reply') reply(res);
+        if (req.url === '/api/hooks/claude/reply' || req.url === '/api/hooks/claude/message')
+          reply(res);
         else res.end('ok');
       });
     });
@@ -489,6 +490,65 @@ describe('claude-hook.js --replies (answer cards)', () => {
     return (await run(JSON.stringify(event), ['--replies'])).stdout;
   }
 
+  const stopEvent = { session_id: 's', hook_event_name: 'Stop', stop_hook_active: false };
+  const block = { decision: 'block', reason: 'Message from o, sent from TweenMe Agents:\n\nhi' };
+
+  itBuilt('Stop asks the message route quickly and prints the exact block shape', async () => {
+    const s = await server((res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(block));
+    });
+    register(s.port, true);
+    const { code, stdout } = await run(JSON.stringify(stopEvent), ['--replies']);
+    expect(code).toBe(0);
+    expect(JSON.parse(stdout)).toEqual(block);
+    expect(s.paths.sort()).toEqual(['/api/hooks/claude', '/api/hooks/claude/message']);
+  });
+
+  itBuilt(
+    'Stop: nothing queued (204), a teammate Stop, or a silent server prints nothing',
+    async () => {
+      const none = await server((res) => {
+        res.writeHead(204);
+        res.end();
+      });
+      register(none.port, true);
+      expect((await run(JSON.stringify(stopEvent), ['--replies'])).stdout).toBe('');
+      // An in-process teammate's Stop (agent_id) never asks.
+      expect(
+        (await run(JSON.stringify({ ...stopEvent, agent_id: 'a1' }), ['--replies'])).stdout,
+      ).toBe('');
+      expect(none.paths.filter((p) => p.endsWith('/message'))).toHaveLength(1);
+      // A server that never answers: gives up after 2 s, well inside the 10 s hook timeout.
+      fs.rmSync(path.join(tmpBase, '.pixel-agents'), { recursive: true, force: true });
+      const hung = await server(never);
+      register(hung.port, true);
+      const t = Date.now();
+      expect((await run(JSON.stringify(stopEvent), ['--replies'])).stdout).toBe('');
+      expect(Date.now() - t).toBeLessThan(4000);
+    },
+  );
+
+  itBuilt('Stop: forwards only {decision:"block", reason ≤ 8000}', async () => {
+    expect(JSON.parse(await answeredWith(stopEvent, block))).toEqual(block);
+    for (const bad of [
+      { decision: 'approve', reason: 'x' },
+      { decision: 'block' },
+      { decision: 'block', reason: '' },
+      { decision: 'block', reason: 42 },
+      { decision: 'block', reason: 'x'.repeat(8001) },
+      { ...block, continue: false },
+      { ...block, systemMessage: 'hi' },
+      { ...block, hookSpecificOutput: { hookEventName: 'Stop', additionalContext: 'more' } },
+      { hookSpecificOutput: { hookEventName: 'Stop', additionalContext: 'more' } },
+      [block],
+    ]) {
+      expect(await answeredWith(stopEvent, bad)).toBe('');
+    }
+    // A permission-shaped answer is no Stop answer either.
+    expect(await answeredWith(stopEvent, decision)).toBe('');
+  });
+
   itBuilt('forwards only an allow-once or deny decision for a permission', async () => {
     const event = JSON.parse(permissionEvent) as Record<string, unknown>;
     const hso = (decision: unknown, extra: Record<string, unknown> = {}) => ({
@@ -552,18 +612,22 @@ describe('claude-hook.js --replies (answer cards)', () => {
     },
   );
 
-  itBuilt('only waits on PermissionRequest and AskUserQuestion', async () => {
-    const a = await server(never);
-    register(a.port, true);
-    for (const event of [
-      { hook_event_name: 'PreToolUse', tool_name: 'Bash' },
-      { hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion' },
-      { hook_event_name: 'PermissionRequest', tool_name: 'ExitPlanMode' },
-      { hook_event_name: 'Stop' },
-    ]) {
-      const { stdout } = await run(JSON.stringify({ session_id: 's', ...event }), ['--replies']);
-      expect(stdout).toBe('');
-    }
-    expect(a.paths.every((p) => p === '/api/hooks/claude')).toBe(true);
-  });
+  itBuilt(
+    'only waits on PermissionRequest and AskUserQuestion (Stop: a 2 s look, above)',
+    async () => {
+      const a = await server(never);
+      register(a.port, true);
+      for (const event of [
+        { hook_event_name: 'PreToolUse', tool_name: 'Bash' },
+        { hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion' },
+        { hook_event_name: 'PermissionRequest', tool_name: 'ExitPlanMode' },
+        { hook_event_name: 'SubagentStop', agent_id: 'a1' },
+        { hook_event_name: 'Stop', agent_id: 'a1' },
+      ]) {
+        const { stdout } = await run(JSON.stringify({ session_id: 's', ...event }), ['--replies']);
+        expect(stdout).toBe('');
+      }
+      expect(a.paths.every((p) => p === '/api/hooks/claude')).toBe(true);
+    },
+  );
 });

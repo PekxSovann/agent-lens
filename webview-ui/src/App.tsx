@@ -17,6 +17,8 @@ import {
 } from './components/board.js';
 import { BottomToolbar } from './components/BottomToolbar.js';
 import { ChangelogModal } from './components/ChangelogModal.js';
+import type { ChatSendPayload } from './components/ChatComposer.js';
+import { ChatToggle } from './components/ChatToggle.js';
 import { ConnectionIndicator } from './components/ConnectionIndicator.js';
 import { DebugView } from './components/DebugView.js';
 import { DirectoryModal } from './components/DirectoryModal.js';
@@ -123,6 +125,8 @@ function App() {
     schedules,
     toolErrors,
     replyCards,
+    chatMessages,
+    chatAllowed,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,
@@ -532,6 +536,17 @@ function App() {
     }
   }, []);
   useReplyPresence(controlAllowed);
+  const handleChatSend = useCallback(
+    (p: ChatSendPayload) => transport.send({ type: 'chatSend', ...p }),
+    [],
+  );
+  // The selected character, when it is a lead with a board row: its own message box.
+  const selectedLeadRow =
+    chatAllowed && focusedAgentId !== null
+      ? Object.values(boardSections)
+          .flat()
+          .find((r) => !r.child && r.id === focusedAgentId && r.bucket !== 'ended')
+      : undefined;
 
   // A board row selects its character; an agent's row does what its card does
   // (its terminal pane only where control gave it one).
@@ -712,6 +727,8 @@ function App() {
                   onShowTokensChange={onShowTokensChange}
                   replyCards={replyCards}
                   onReplyAction={controlAllowed ? handleReplyAction : undefined}
+                  chatMessages={chatMessages}
+                  onChatSend={chatAllowed ? handleChatSend : undefined}
                   debates={boardDebates}
                   schedules={schedules}
                   mobile
@@ -734,6 +751,8 @@ function App() {
                 onShowTokensChange={onShowTokensChange}
                 replyCards={replyCards}
                 onReplyAction={controlAllowed ? handleReplyAction : undefined}
+                chatMessages={chatMessages}
+                onChatSend={chatAllowed ? handleChatSend : undefined}
                 debates={boardDebates}
                 schedules={schedules}
               />
@@ -747,6 +766,21 @@ function App() {
               providerName={usage.status.providerName}
               mobile={isMobile}
             />
+          )}
+
+          {selectedLeadRow && !isBoardOpen && (
+            <div
+              className="absolute bottom-8 left-8 z-20 w-[360px] max-w-[calc(100%-16px)] bg-bg-dark border-2 border-border py-2"
+              data-testid="selected-lead-chat"
+            >
+              <ChatToggle
+                key={selectedLeadRow.id}
+                agentId={selectedLeadRow.id}
+                who={selectedLeadRow.label}
+                messages={chatMessages.filter((m) => m.agentId === selectedLeadRow.id)}
+                onSend={handleChatSend}
+              />
+            </div>
           )}
 
           {/* Vignette overlay */}

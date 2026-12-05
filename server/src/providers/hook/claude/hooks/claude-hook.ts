@@ -16,11 +16,17 @@ const REPLIES_FLAG = '--replies';
 /** How long to wait for an answer: above the server's own wait (120 s / 285 s,
  *  server/src/replies.ts), below the hook's timeout (130 s / 300 s, claudeHookEntries.ts),
  *  so Claude Code always hears from us first. */
-const REPLY_HTTP_TIMEOUT_MS = { permission: 125_000, question: 292_000 } as const;
+const REPLY_HTTP_TIMEOUT_MS = { permission: 125_000, question: 292_000, stop: 2000 } as const;
+/** Where each kind asks: a Stop only looks for a message the owner queued (chat.ts). */
+const REPLY_PATH = { permission: 'reply', question: 'reply', stop: 'message' } as const;
+/** Longest Stop `reason` forwarded (server/src/chat.ts STOP_REASON_MAX). */
+const STOP_REASON_MAX = 8000;
 
 /** Which answer card this event can get, if any. */
 function replyKind(data: Record<string, unknown>): keyof typeof REPLY_HTTP_TIMEOUT_MS | null {
   const tool = data.tool_name;
+  // The lead's turn end only: a Stop with agent_id is an in-process teammate's.
+  if (data.hook_event_name === 'Stop') return data.agent_id === undefined ? 'stop' : null;
   if (data.hook_event_name === 'PreToolUse') return tool === 'AskUserQuestion' ? 'question' : null;
   if (data.hook_event_name !== 'PermissionRequest' || typeof tool !== 'string') return null;
   return tool === 'AskUserQuestion' || tool === 'ExitPlanMode' ? null : 'permission';
@@ -42,6 +48,17 @@ function acceptableAnswer(
   data: Record<string, unknown>,
   out: unknown,
 ): boolean {
+  if (kind === 'stop') {
+    // Exactly {decision:"block", reason}: a message from the owner, nothing else.
+    return (
+      isObject(out) &&
+      hasOnlyKeys(out, ['decision', 'reason']) &&
+      out.decision === 'block' &&
+      typeof out.reason === 'string' &&
+      out.reason.length > 0 &&
+      out.reason.length <= STOP_REASON_MAX
+    );
+  }
   if (!isObject(out) || !hasOnlyKeys(out, ['hookSpecificOutput'])) return false;
   const h = out.hookSpecificOutput;
   if (!isObject(h)) return false;
@@ -83,6 +100,7 @@ function acceptableAnswer(
 /** POST to one server's reply route: its JSON answer, or null (204, error, timeout, abort). */
 function askServer(
   server: ServerTarget,
+  route: string,
   body: string,
   timeoutMs: number,
   signal: AbortSignal,
@@ -94,7 +112,7 @@ function askServer(
         {
           hostname: '127.0.0.1',
           port: server.port,
-          path: `${HOOK_API_PREFIX}/claude/reply`,
+          path: `${HOOK_API_PREFIX}/claude/${route}`,
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -136,6 +154,7 @@ function askServer(
 /** The first server that answers wins; the others are aborted. Null = no decision. */
 async function firstAnswer(
   servers: ServerTarget[],
+  route: string,
   body: string,
   timeoutMs: number,
   accept: (out: unknown) => boolean,
@@ -145,7 +164,7 @@ async function firstAnswer(
   const answer = await new Promise<string | null>((resolve) => {
     let left = servers.length;
     for (const server of servers) {
-      void askServer(server, body, timeoutMs, abort.signal, accept).then((out) => {
+      void askServer(server, route, body, timeoutMs, abort.signal, accept).then((out) => {
         if (out !== null) resolve(out);
         else if (--left === 0) resolve(null);
       });
@@ -221,6 +240,7 @@ async function main(): Promise<void> {
             (s) =>
               (s as { standalone?: { allowControl?: unknown } }).standalone?.allowControl === true,
           ),
+          REPLY_PATH[kind],
           body,
           REPLY_HTTP_TIMEOUT_MS[kind],
           (out) => acceptableAnswer(kind, data, out),

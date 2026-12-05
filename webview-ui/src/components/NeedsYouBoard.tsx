@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { ReplyPending, ScheduleList } from '../../../core/src/messages.js';
+import type { ChatMessage, ReplyPending, ScheduleList } from '../../../core/src/messages.js';
 import { STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
 import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
 import {
@@ -17,6 +17,8 @@ import {
   tokensLabel,
   totalTokens,
 } from './board.js';
+import type { ChatSendPayload } from './ChatComposer.js';
+import { ChatToggle } from './ChatToggle.js';
 import { cardsByRow, toolErrorLabel, toolErrorText } from './replies.js';
 import { ReplyCard, type ReplyCardAction } from './ReplyCard.js';
 import { Button } from './ui/Button.js';
@@ -41,6 +43,9 @@ interface NeedsYouBoardProps {
   /** Answer cards (only a tokened office of a --allow-control server gets any). */
   replyCards?: ReplyPending[];
   onReplyAction?: (action: ReplyCardAction) => void;
+  /** Chat to the lead (--allow-control only): absent = no composer. */
+  chatMessages?: ChatMessage[];
+  onChatSend?: (payload: ChatSendPayload) => void;
   /** One Debate line per running debate (debateLines). */
   debates?: DebateLine[];
   /** Scheduled agents found locally: only a tokened office gets them (null: none sent). */
@@ -70,6 +75,8 @@ export function NeedsYouBoard({
   onShowTokensChange,
   replyCards = [],
   onReplyAction,
+  chatMessages = [],
+  onChatSend,
   debates = [],
   schedules = null,
 }: NeedsYouBoardProps) {
@@ -258,6 +265,14 @@ export function NeedsYouBoard({
                                 onAction={onAction}
                               />
                             ))}
+                        {onChatSend && !row.child && row.bucket !== 'ended' && (
+                          <ChatToggle
+                            agentId={row.id}
+                            who={row.label}
+                            messages={chatMessages.filter((m) => m.agentId === row.id)}
+                            onSend={onChatSend}
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>

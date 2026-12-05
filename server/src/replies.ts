@@ -151,7 +151,7 @@ export class Replies {
   constructor(
     private readonly store: AgentStateStore,
     private readonly now: () => number = Date.now,
-    private readonly auditPath = path.join(os.homedir(), PIXEL_AGENTS_DIR, AUDIT_FILE),
+    private readonly auditPath = defaultAuditPath(),
   ) {}
 
   /** A visible tokened office tab is open (replyPresence). */
@@ -345,7 +345,7 @@ export class Replies {
     });
   }
 
-  /** One JSON line per outcome, 0600, rotated past AUDIT_MAX_BYTES. Never throws. */
+  /** One JSON line per outcome (appendAudit). */
   private audit(card: ReplyPending, answer: Answer | null, outcome: ReplyOutcome): void {
     const summary =
       card.kind === 'question'
@@ -362,7 +362,7 @@ export class Replies {
       'timed-out': 'timeout',
       cancelled: 'claude',
     }[outcome];
-    const line = `${JSON.stringify({
+    appendAudit(this.auditPath, {
       ts: new Date(this.now()).toISOString(),
       outcome,
       by,
@@ -371,31 +371,39 @@ export class Replies {
       kind: card.kind,
       summary: redact(summary).slice(0, 500),
       ...(text !== undefined ? { answer: redact(text).slice(0, 500) } : {}),
-    })}\n`;
+    });
+  }
+}
+
+/** The replies audit file (answer cards and chat messages share it). */
+export const defaultAuditPath = (): string => path.join(os.homedir(), PIXEL_AGENTS_DIR, AUDIT_FILE);
+
+/** One JSON line, 0600, rotated past AUDIT_MAX_BYTES. Never throws. */
+export function appendAudit(auditPath: string, record: Record<string, unknown>): void {
+  const line = `${JSON.stringify(record)}\n`;
+  try {
+    fs.mkdirSync(path.dirname(auditPath), { recursive: true, mode: 0o700 });
     try {
-      fs.mkdirSync(path.dirname(this.auditPath), { recursive: true, mode: 0o700 });
-      try {
-        if (fs.statSync(this.auditPath).size > AUDIT_MAX_BYTES) {
-          fs.renameSync(this.auditPath, `${this.auditPath}.1`);
-        }
-      } catch {
-        /* no file yet */
+      if (fs.statSync(auditPath).size > AUDIT_MAX_BYTES) {
+        fs.renameSync(auditPath, `${auditPath}.1`);
       }
-      const flags =
-        fs.constants.O_WRONLY |
-        fs.constants.O_APPEND |
-        fs.constants.O_CREAT |
-        (fs.constants.O_NOFOLLOW ?? 0);
-      const fd = fs.openSync(this.auditPath, flags, 0o600);
-      try {
-        fs.writeSync(fd, line);
-      } finally {
-        fs.closeSync(fd);
-      }
-    } catch (e) {
-      console.error(
-        `[Pixel Agents] Could not write the replies audit log: ${e instanceof Error ? e.message : String(e)}`,
-      );
+    } catch {
+      /* no file yet */
     }
+    const flags =
+      fs.constants.O_WRONLY |
+      fs.constants.O_APPEND |
+      fs.constants.O_CREAT |
+      (fs.constants.O_NOFOLLOW ?? 0);
+    const fd = fs.openSync(auditPath, flags, 0o600);
+    try {
+      fs.writeSync(fd, line);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (e) {
+    console.error(
+      `[Pixel Agents] Could not write the replies audit log: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
 }

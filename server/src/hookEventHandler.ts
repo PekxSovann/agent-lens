@@ -1,6 +1,7 @@
 import * as path from 'path';
 
 import type { AgentEvent, HookProvider } from '../../core/src/provider.js';
+import { nextEventSeq } from './agentState.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { SESSION_END_GRACE_MS } from './constants.js';
 import { pathsMatch } from './pathKey.js';
@@ -424,6 +425,7 @@ export class HookEventHandler {
     // Track for PostToolUse/SubagentStart correlation (always, even if suppressed below).
     // currentHookIsTeammateSpawn is the authoritative teammate-vs-subagent discriminator.
     // It is NOT cleared in PostToolUse to survive the PostToolUse-before-SubagentStart race.
+    agent.promptSeq = nextEventSeq(); // AskUserQuestion and every tool may open a dialog
     agent.currentHookToolId = hookToolId;
     agent.currentHookToolName = toolName;
     agent.currentHookIsTeammateSpawn =
@@ -683,6 +685,7 @@ export class HookEventHandler {
 
   /** Handle PermissionRequest: cancel heuristic timer, show permission bubble on agent + sub-agents. */
   private handlePermissionRequest(agent: AgentState, agentId: number): void {
+    agent.promptSeq = nextEventSeq();
     // When lead has inline teammates, route permission to the teammates instead.
     // The hook fires on the lead's session_id but the permission is for a teammate.
     const inlineTeammates = getInlineTeammates(agentId, this.agents);
@@ -713,6 +716,8 @@ export class HookEventHandler {
 
   /** Handle Stop: Claude finished responding, mark agent as waiting. */
   private handleStop(agent: AgentState, agentId: number, awaitingInput = false): void {
+    // Only Stop is a real turn end; idle_prompt (awaitingInput) may fire with a dialog open.
+    if (!awaitingInput) agent.turnEndSeq = nextEventSeq();
     this.markAgentWaiting(agent, agentId, awaitingInput);
   }
 
@@ -843,7 +848,8 @@ export class HookEventHandler {
     agent.isWaiting = true;
     agent.awaitingInput = awaitingInput;
     agent.turnActive = false;
-    agent.permissionSent = false;
+    // idle_prompt can fire while a permission dialog is still open: keep that flag.
+    if (!awaitingInput) agent.permissionSent = false;
     agent.hadToolsInTurn = false;
     agent.currentHookToolId = undefined;
     this.agents.broadcast({

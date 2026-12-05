@@ -1,6 +1,10 @@
 import { DEFAULT_MAX_CONTEXT_TOKENS } from './constants.js';
 import type { AgentState } from './types.js';
 
+let eventSeq = 0;
+/** A strictly increasing number: orders turn ends against prompts (AgentState.turnEndSeq). */
+export const nextEventSeq = (): number => ++eventSeq;
+
 type RequiredInit = 'id' | 'sessionId' | 'projectDir' | 'jsonlFile' | 'isExternal';
 
 /** What a creation site must say about a new agent (identity + where its

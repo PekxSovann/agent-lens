@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+  ChatMessage,
   Debate,
   DebateState,
   Directory,
@@ -134,6 +135,10 @@ interface ExtensionMessageState {
   toolErrors: ToolErrors;
   /** Answer cards waiting on the owner (--allow-control, tokened offices only). */
   replyCards: ReplyPending[];
+  /** Messages the owner sent to leads, newest last (--allow-control, tokened offices only). */
+  chatMessages: ChatMessage[];
+  /** This office may message leads (chatAllowed in officeAccess). */
+  chatAllowed: boolean;
   /** Latch: true once an agent has had any activity (first tool or status). */
   agentSeenActivity: Record<number, boolean>;
   subagentTools: Record<number, Record<string, ToolActivity[]>>;
@@ -242,6 +247,8 @@ export function useExtensionMessages(
   const [schedules, setSchedules] = useState<ScheduleList | null>(null);
   const [toolErrors, setToolErrors] = useState<ToolErrors>({});
   const [replyCards, setReplyCards] = useState<ReplyPending[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatAllowed, setChatAllowed] = useState(false);
   const [permissionBubbles, setPermissionBubbles] = useState<Record<number, true>>({});
   const [agentSeenActivity, setAgentSeenActivity] = useState<Record<number, boolean>>({});
   const markSeenActivity = (id: number) =>
@@ -446,6 +453,7 @@ export function useExtensionMessages(
       if (msg.type === 'officeAccess') {
         setOfficeReadOnly(msg.readOnly === true);
         setControlAllowed(msg.readOnly !== true && msg.controlAllowed !== false);
+        setChatAllowed(msg.readOnly !== true && msg.chatAllowed === true);
         return;
       }
 
@@ -573,6 +581,9 @@ export function useExtensionMessages(
         setReplyCards((prev) => upsertCard(prev, msg as ReplyPending));
       } else if (msg.type === 'replyResolved') {
         setReplyCards((prev) => prev.filter((c) => c.id !== msg.id));
+      } else if (msg.type === 'chatMessage') {
+        const m = msg as ChatMessage;
+        setChatMessages((prev) => [...prev.filter((c) => c.id !== m.id), m].slice(-50));
       } else if (msg.type === 'schedules') {
         const list = msg as ScheduleList;
         setSchedules(list);
@@ -1118,6 +1129,8 @@ export function useExtensionMessages(
     schedules,
     toolErrors,
     replyCards,
+    chatMessages,
+    chatAllowed,
     agentSeenActivity,
     subagentTools,
     subagentCharacters,

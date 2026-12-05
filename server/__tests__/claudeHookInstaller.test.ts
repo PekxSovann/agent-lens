@@ -192,7 +192,14 @@ describe('claudeHookInstaller', () => {
         {
           type: 'command',
           command: installedCommand(),
-          timeout: event === 'PermissionRequest' ? 130 : event === 'PreToolUse' ? 300 : 5,
+          timeout:
+            event === 'PermissionRequest'
+              ? 130
+              : event === 'PreToolUse'
+                ? 300
+                : event === 'Stop'
+                  ? 10
+                  : 5,
         },
       ]);
     }

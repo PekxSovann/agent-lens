@@ -116,6 +116,8 @@ components:
         # Answer cards (--allow-control only)
         - $ref: '#/components/schemas/ReplyPending'
         - $ref: '#/components/schemas/ReplyResolved'
+        # Chat to the lead (--allow-control only)
+        - $ref: '#/components/schemas/ChatMessage'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
         - $ref: '#/components/schemas/AgentTokens'
@@ -198,6 +200,7 @@ components:
         - $ref: '#/components/schemas/ReplyAnswer'
         - $ref: '#/components/schemas/ReplyRelease'
         - $ref: '#/components/schemas/ReplyPresence'
+        - $ref: '#/components/schemas/ChatSend'
       discriminator: type
 
     # ── Server message variants ────────────────────────────────────
@@ -1255,6 +1258,9 @@ components:
             --allow-control; always true in VS Code). When false the client
             hides what the server would refuse: Skip Permissions, adding an
             asset directory, closing an agent. Absent = allowed.
+        chatAllowed:
+          type: boolean
+          description: Whether this connection may message leads (standalone --allow-control only).
 
     TerminalAvailability:
       description: >-
@@ -1801,6 +1807,53 @@ components:
       type: string
       enum: [delivered, timed-out, released, cancelled]
 
+    ChatMessage:
+      description: |
+        A message the owner sent to a lead from the office, and where it is. Tokened
+        sockets of a --allow-control server only. `via` terminal = typed into the
+        lead's office terminal when it is idle; stop = handed over by the Stop hook
+        when the lead finishes its next turn. The text itself is not resent.
+      type: object
+      additionalProperties: false
+      required: [type, id, agentId, preview, chars, images, via, status, createdAt]
+      properties:
+        type:
+          const: chatMessage
+        id:
+          type: string
+        agentId:
+          type: integer
+        clientId:
+          type: string
+          description: The composer's own id for the message it sent (echoed back).
+        preview:
+          type: string
+        chars:
+          type: integer
+        images:
+          type: integer
+        via:
+          $ref: '#/components/schemas/ChatVia'
+        status:
+          $ref: '#/components/schemas/ChatStatus'
+        reason:
+          type: string
+        idleAtSend:
+          type: boolean
+          description: The lead was already idle when it was queued for its Stop hook (can't be woken).
+        createdAt:
+          type: integer
+        expiresAt:
+          type: integer
+
+    ChatVia:
+      type: string
+      enum: [terminal, stop]
+
+    ChatStatus:
+      type: string
+      enum: [queued, delivered, failed, expired]
+
     ReviewRounds:
       description: |
         How many times lead `id` sent work to `reviewer` (a sub-agent type or
@@ -2119,6 +2172,34 @@ components:
           const: replyRelease
         id:
           type: string
+
+    ChatSend:
+      description: The owner's message to a lead, with up to 4 images (base64). Needs --allow-control.
+      type: object
+      additionalProperties: false
+      required: [type, agentId, text]
+      properties:
+        type:
+          const: chatSend
+        agentId:
+          type: integer
+        text:
+          type: string
+        clientId:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatImage'
+
+    ChatImage:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: string
+          description: Base64 bytes; the type is read from the bytes, never from a name.
 
     ReplyPresence:
       description: Heartbeat from a visible tokened office tab. Hooks only wait for an answer while one arrived in the last 45 s. Needs --allow-control.

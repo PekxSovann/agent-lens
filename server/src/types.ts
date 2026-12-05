@@ -30,6 +30,12 @@ export interface AgentState {
    *  tools has no live tool to say so. Unset for an agent with no turn seen. */
   turnActive?: boolean;
   permissionSent: boolean;
+  /** Order (nextEventSeq) of its last REAL turn end: the Stop hook, or the transcript's
+   *  turn_duration when no hook speaks for it. Never idle_prompt or TeammateIdle. */
+  turnEndSeq?: number;
+  /** Order of its last tool start, permission request or permission_prompt: a dialog may
+   *  be open after it. Chat only types into a lead whose turnEndSeq is newer. */
+  promptSeq?: number;
   hadToolsInTurn: boolean;
   /** Directory name — the agent's origin label (only set for multi-root workspaces) */
   directoryName?: string;

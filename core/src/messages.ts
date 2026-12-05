@@ -35,6 +35,7 @@ export type ServerMessage =
   | AgentToolError
   | ReplyPending
   | ReplyResolved
+  | ChatMessage
   | AgentContextUsage
   | AgentTokens
   | LayoutLoaded
@@ -107,7 +108,8 @@ export type ClientMessage =
   | SaveTeamConfig
   | ReplyAnswer
   | ReplyRelease
-  | ReplyPresence;
+  | ReplyPresence
+  | ChatSend;
 
 export interface ProviderCapabilities {
   type: 'providerCapabilities';
@@ -410,6 +412,26 @@ export interface ReplyResolved {
 
 export type ReplyOutcome = 'delivered' | 'timed-out' | 'released' | 'cancelled';
 
+export interface ChatMessage {
+  type: 'chatMessage';
+  id: string;
+  agentId: number;
+  clientId?: string;
+  preview: string;
+  chars: number;
+  images: number;
+  via: ChatVia;
+  status: ChatStatus;
+  reason?: string;
+  idleAtSend?: boolean;
+  createdAt: number;
+  expiresAt?: number;
+}
+
+export type ChatVia = 'terminal' | 'stop';
+
+export type ChatStatus = 'queued' | 'delivered' | 'failed' | 'expired';
+
 export interface AgentContextUsage {
   type: 'agentContextUsage';
   id: number;
@@ -577,6 +599,7 @@ export interface OfficeAccess {
   type: 'officeAccess';
   readOnly: boolean;
   controlAllowed?: boolean;
+  chatAllowed?: boolean;
 }
 
 export interface SettingsLoaded {
@@ -958,4 +981,16 @@ export interface ReplyRelease {
 
 export interface ReplyPresence {
   type: 'replyPresence';
+}
+
+export interface ChatSend {
+  type: 'chatSend';
+  agentId: number;
+  text: string;
+  clientId?: string;
+  images?: ChatImage[];
+}
+
+export interface ChatImage {
+  data: string;
 }

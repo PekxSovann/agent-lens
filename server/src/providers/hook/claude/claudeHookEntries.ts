@@ -108,10 +108,12 @@ function makeHookCommand(): string {
 
 /** Hook timeouts (seconds) above the script's longest wait for an answer card:
  *  PermissionRequest waits up to 125 s, PreToolUse (AskUserQuestion only; any other
- *  tool returns at once) up to 292 s. Everything else is fire-and-forget. */
+ *  tool returns at once) up to 292 s, Stop asks 2 s for a message from the owner.
+ *  Everything else is fire-and-forget. */
 export const HOOK_TIMEOUT_SECONDS: Readonly<Record<string, number>> = {
   PermissionRequest: 130,
   PreToolUse: 300,
+  Stop: 10,
 };
 const DEFAULT_HOOK_TIMEOUT_SECONDS = 5;
 
