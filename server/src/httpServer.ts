@@ -23,6 +23,7 @@ import {
   WS_REASON_TOKEN_REQUIRED,
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
+import type { Debates } from './debates.js';
 import type { EndedAgents } from './endedAgents.js';
 import type { OfficeTeams } from './officeTeams.js';
 import { hookProviderById } from './providers/index.js';
@@ -75,6 +76,7 @@ export interface HttpServerOptions {
   officeTeams?: OfficeTeams;
   /** Recently ended agents (standalone): the Needs-you board's Ended section. */
   endedAgents?: EndedAgents;
+  debates?: Debates;
   /** Handoffs, review verdicts and rounds (standalone): replayed on connect. */
   challenges?: Challenges;
   /** The package root holding dist/hooks/ (standalone), from which the Usage
@@ -359,6 +361,7 @@ function registerWebSocketRoute(
           ptyManager: options.ptyManager,
           officeTeams: options.officeTeams,
           endedAgents: options.endedAgents,
+          debates: options.debates,
           challenges: options.challenges,
           replies,
         });

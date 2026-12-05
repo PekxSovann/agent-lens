@@ -1,6 +1,7 @@
 import type {
   AgentEndReason,
   AgentRole,
+  Debate,
   EndedAgent,
   TokenCounts,
 } from '../../../core/src/messages.js';
@@ -368,4 +369,64 @@ export function boardTokenTotals(
   const teams = [...byTeam].map(([team, list]) => ({ team, tokens: sumTokens(list) }));
   teams.sort((a, b) => totalTokens(b.tokens) - totalTokens(a.tokens));
   return { all: sumTokens(entries.map(([, t]) => t)), teams };
+}
+
+// -- Debate room (debateState) --
+
+export interface DebateLine {
+  leadId: number;
+  /** Each participant's board label, in the server's order. */
+  names: string[];
+  since?: number;
+  topic?: string;
+  /** It ended because the lead asked the owner. */
+  waiting: boolean;
+  /** The first participant in the office: what a click follows. */
+  first?: BoardRow;
+}
+
+/** The board's Debate lines, one per debate. A participant is found among the live rows
+ *  (a sub-agent by its lead and spawn tool); one gone from the board is still named. */
+export function debateLines(debates: Debate[], rows: BoardRow[]): DebateLine[] {
+  const live = rows.filter((r) => r.bucket !== 'ended');
+  const agentRow = (id: number) => live.find((r) => !r.child && r.id === id);
+  return debates
+    .filter((d) => d.participants.length > 0)
+    .map((debate) => debateLine(debate, live, agentRow));
+}
+
+function debateLine(
+  debate: Debate,
+  live: BoardRow[],
+  agentRow: (id: number) => BoardRow | undefined,
+): DebateLine {
+  const found = debate.participants.map((p) =>
+    p.parentToolId === undefined
+      ? agentRow(p.id)
+      : live.find((r) => r.parentAgentId === p.id && r.parentToolId === p.parentToolId),
+  );
+  const nameOf = (r: BoardRow | undefined, i: number): string => {
+    if (r) return r.label;
+    const p = debate.participants[i];
+    const owner = agentRow(p.id)?.label ?? `Agent #${p.id}`;
+    return p.parentToolId === undefined ? owner : `sub-agent of ${owner}`;
+  };
+  return {
+    leadId: debate.leadId,
+    names: found.map(nameOf),
+    since: debate.since,
+    topic: debate.topic,
+    waiting: debate.awaitingFeedback === true,
+    first: found.find((r) => r?.selectable) ?? agentRow(debate.leadId),
+  };
+}
+
+/** "Debate: a, b — 3 min — topic", or "Waiting for your feedback: a, b — topic". */
+export function debateText(line: DebateLine, now: number): string {
+  const parts = [
+    `${line.waiting ? 'Waiting for your feedback' : 'Debate'}: ${line.names.join(', ')}`,
+  ];
+  if (!line.waiting && line.since !== undefined) parts.push(formatSince(line.since, now));
+  if (line.topic) parts.push(line.topic);
+  return parts.join(' — ');
 }

@@ -4,7 +4,7 @@
  * already left shows on its parent (the lead that asked for the review).
  */
 
-import type { ReviewVerdict, Verdict } from '../../../core/src/messages.js';
+import type { Debate, ReviewVerdict, Verdict } from '../../../core/src/messages.js';
 
 /** How long a stamp shows over a character (the board keeps the last verdict). */
 export const STAMP_VISIBLE_MS = 15_000;
@@ -95,4 +95,13 @@ export function roundsFor(
   return Object.entries(rounds[id] ?? {})
     .map(([reviewer, count]) => ({ reviewer, count }))
     .sort((a, b) => b.count - a.count);
+}
+
+/** The characters that walk to the Debate room: each running debate's participants (not
+ *  one waiting on the owner's feedback: that debate is over). A sub-agent has no seat,
+ *  so its lead walks for it and the sub-agent follows its lead. */
+export function debaterIds(debates: Debate[]): Set<number> {
+  const ids = new Set<number>();
+  for (const d of debates) if (!d.awaitingFeedback) for (const p of d.participants) ids.add(p.id);
+  return ids;
 }

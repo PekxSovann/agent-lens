@@ -29,6 +29,7 @@ export type ServerMessage =
   | AgentHandoff
   | ReviewVerdict
   | ReviewRounds
+  | DebateState
   | TeamSetup
   | AgentToolError
   | ReplyPending
@@ -290,6 +291,24 @@ export interface ReviewRounds {
   id: number;
   reviewer: string;
   count: number;
+}
+
+export interface DebateState {
+  type: 'debateState';
+  debates: Debate[];
+}
+
+export interface Debate {
+  leadId: number;
+  participants: DebateParticipant[];
+  topic?: string;
+  since: number;
+  awaitingFeedback?: boolean;
+}
+
+export interface DebateParticipant {
+  id: number;
+  parentToolId?: string;
 }
 
 export interface TeamSetup {

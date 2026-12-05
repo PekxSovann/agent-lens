@@ -771,6 +771,72 @@ export class OfficeState {
     }
   }
 
+  /** The seat each debater had before the Debate room (null: none). */
+  private readonly debateHomes = new Map<number, string | null>();
+
+  /**
+   * Characters `ids` are debating (`debateState`): each seated one walks to a free seat
+   * in the layout's "Debate" Area (any case), and back to its own seat (or its team's)
+   * once it is no longer a debater. No Debate Area: nobody moves. `jump`: no walk
+   * (reduced motion). Sub-agents take no seats, so they stay by their lead.
+   */
+  setDebaters(ids: ReadonlySet<number>, jump: boolean): void {
+    const label = this.layout.areas?.find((a) => a.label.toLowerCase() === 'debate')?.label;
+    for (const [id, home] of this.debateHomes) {
+      if (label && ids.has(id)) continue;
+      this.debateHomes.delete(id);
+      const ch = this.characters.get(id);
+      if (!ch || !takesSeat(ch)) continue;
+      const seatId =
+        home && this.seats.has(home) && !this.seats.get(home)!.assigned
+          ? home
+          : this.seatOutside(label, () => this.findFreeSeat(ch.directoryName, this.teamAreas(id)));
+      if (seatId) this.moveToSeat(id, seatId, jump);
+    }
+    if (!label) return;
+    for (const id of ids) {
+      const ch = this.characters.get(id);
+      if (!ch || !takesSeat(ch) || this.debateHomes.has(id)) continue;
+      // Already in the Debate room (e.g. seated there by chance): no home to go back to,
+      // so it gets its team's (or any other) seat when the debate ends.
+      if (ch.seatId && this.seatZone(ch.seatId) === label) {
+        this.debateHomes.set(id, null);
+        continue;
+      }
+      const seatId = this.freeSeatInAreas([label]);
+      if (!seatId) continue;
+      this.debateHomes.set(id, ch.seatId);
+      this.moveToSeat(id, seatId, jump);
+    }
+  }
+
+  /** `pick()` with every free seat in Area `label` held, so it picks one outside it. */
+  private seatOutside(label: string | undefined, pick: () => string | null): string | null {
+    const held: Array<{ assigned: boolean }> = [];
+    for (const [uid, seat] of this.seats)
+      if (!seat.assigned && label && this.seatZone(uid) === label) held.push(seat);
+    for (const seat of held) seat.assigned = true;
+    try {
+      return pick();
+    } finally {
+      for (const seat of held) seat.assigned = false;
+    }
+  }
+
+  private moveToSeat(id: number, seatId: string, jump: boolean): void {
+    this.reassignSeat(id, seatId);
+    const ch = this.characters.get(id);
+    const seat = this.seats.get(seatId);
+    if (!jump || !ch || !seat || ch.seatId !== seatId) return;
+    ch.path = [];
+    ch.tileCol = seat.seatCol;
+    ch.tileRow = seat.seatRow;
+    ch.x = seat.seatCol * TILE_SIZE + TILE_SIZE / 2;
+    ch.y = seat.seatRow * TILE_SIZE + TILE_SIZE / 2;
+    ch.dir = seat.facingDir;
+    ch.state = CharacterState.TYPE;
+  }
+
   /**
    * Move a just-linked teammate to the free seat closest to its lead, so teams
    * cluster. Only moves when that seat is strictly closer than the teammate's
@@ -1362,7 +1428,9 @@ export class OfficeState {
     const seats: Record<number, { palette: number; repeat: number; seatId: string | null }> = {};
     for (const ch of this.characters.values()) {
       if (ch.isSubagent) continue;
-      seats[ch.id] = { palette: ch.palette, repeat: ch.repeat, seatId: ch.seatId };
+      // A debater's seat is its home, not the Debate room's borrowed chair.
+      const seatId = this.debateHomes.has(ch.id) ? this.debateHomes.get(ch.id)! : ch.seatId;
+      seats[ch.id] = { palette: ch.palette, repeat: ch.repeat, seatId };
     }
     return seats;
   }

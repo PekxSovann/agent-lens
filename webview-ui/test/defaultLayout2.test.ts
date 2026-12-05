@@ -126,3 +126,31 @@ describe('default-layout-2 (TweenMe office)', () => {
     }
   });
 });
+
+test('debaters walk from the Backend room to the Debate room and back', async () => {
+  const { OfficeState } = await import('../src/office/engine/officeState.js');
+  const os = new OfficeState(layout);
+  const team = {
+    id: 'b',
+    name: 'Backend',
+    color: layout.areas![0].color,
+    members: [],
+    areas: ['Backend'],
+  };
+  for (const id of [1, 2, 3, 4]) {
+    os.setBadge({ type: 'agentBadge', id, role: 'builder', team });
+    os.addAgent(id, undefined, undefined, undefined, true);
+  }
+  const homes = [2, 3, 4].map((id) => os.characters.get(id)!.seatId);
+  os.setDebaters(new Set([2, 3, 4]), false);
+  for (const id of [2, 3, 4]) {
+    const ch = os.characters.get(id)!;
+    assert.equal(os.seatZone(ch.seatId!), 'Debate', `agent ${id}`);
+    assert.ok(ch.path.length > 0, `agent ${id} walks`);
+  }
+  os.setDebaters(new Set(), false);
+  assert.deepEqual(
+    [2, 3, 4].map((id) => os.characters.get(id)!.seatId),
+    homes,
+  );
+});

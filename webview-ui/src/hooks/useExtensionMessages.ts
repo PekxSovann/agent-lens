@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+  Debate,
+  DebateState,
   Directory,
   EndedAgent,
   HooksConsentRequest,
@@ -20,7 +22,7 @@ import {
 } from '../components/replies.js';
 import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
 import { badgeKey } from '../office/badge.js';
-import { dropStampsOf, type ReviewStamp, stampOf } from '../office/challenges.js';
+import { debaterIds, dropStampsOf, type ReviewStamp, stampOf } from '../office/challenges.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
 import {
@@ -123,6 +125,8 @@ interface ExtensionMessageState {
   reviewStamps: Record<string, ReviewStamp>;
   /** Review rounds per lead: reviewer → count. */
   reviewRounds: Record<number, Record<string, number>>;
+  /** Debates running now, one per lead (debateState), for the board's Debate lines. */
+  debates: Debate[];
   /** Failed tool calls by badgeKey, until that agent's next tool or turn end. */
   toolErrors: ToolErrors;
   /** Answer cards waiting on the owner (--allow-control, tokened offices only). */
@@ -231,6 +235,7 @@ export function useExtensionMessages(
   const [endedAgents, setEndedAgents] = useState<EndedAgent[]>([]);
   const [reviewStamps, setReviewStamps] = useState<Record<string, ReviewStamp>>({});
   const [reviewRounds, setReviewRounds] = useState<Record<number, Record<string, number>>>({});
+  const [debates, setDebates] = useState<Debate[]>([]);
   const [toolErrors, setToolErrors] = useState<ToolErrors>({});
   const [replyCards, setReplyCards] = useState<ReplyPending[]>([]);
   const [permissionBubbles, setPermissionBubbles] = useState<Record<number, true>>({});
@@ -564,6 +569,13 @@ export function useExtensionMessages(
         setReplyCards((prev) => upsertCard(prev, msg as ReplyPending));
       } else if (msg.type === 'replyResolved') {
         setReplyCards((prev) => prev.filter((c) => c.id !== msg.id));
+      } else if (msg.type === 'debateState') {
+        const state = msg as DebateState;
+        setDebates(state.debates);
+        os.setDebaters(
+          debaterIds(state.debates),
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+        );
       } else if (msg.type === 'reviewRounds') {
         const { id, reviewer, count } = msg;
         setReviewRounds((prev) => {
@@ -1091,6 +1103,7 @@ export function useExtensionMessages(
     endedAgents,
     reviewStamps,
     reviewRounds,
+    debates,
     toolErrors,
     replyCards,
     agentSeenActivity,

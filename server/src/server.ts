@@ -18,6 +18,7 @@ import {
   SERVER_REGISTRY_PROTOCOL_VERSION,
   SERVERS_DIR,
 } from './constants.js';
+import type { Debates } from './debates.js';
 import type { EndedAgents } from './endedAgents.js';
 import { createHttpServer } from './httpServer.js';
 import type { OfficeTeams } from './officeTeams.js';
@@ -78,6 +79,7 @@ export class PixelAgentsServer {
     ptyManager?: TerminalSessions;
     officeTeams?: OfficeTeams;
     endedAgents?: EndedAgents;
+    debates?: Debates;
     challenges?: Challenges;
     /** Package root holding dist/hooks/ (standalone; see HttpServerOptions). */
     packageRoot?: string;
@@ -159,6 +161,7 @@ export class PixelAgentsServer {
       ptyManager: options?.ptyManager,
       officeTeams: options?.officeTeams,
       endedAgents: options?.endedAgents,
+      debates: options?.debates,
       challenges: options?.challenges,
       packageRoot: options?.packageRoot,
       allowedHosts: standalone?.allowedHosts,

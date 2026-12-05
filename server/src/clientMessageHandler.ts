@@ -31,6 +31,7 @@ import {
   resumeRequest,
   searchConversations,
 } from './conversations.js';
+import type { Debates } from './debates.js';
 import {
   handleDirectoryClientMessage,
   type HostDirectoryEntry,
@@ -111,6 +112,7 @@ export interface ClientMessageContext {
   officeTeams?: OfficeTeams;
   /** Recently ended agents (standalone). Absent = no Ended section. */
   endedAgents?: EndedAgents;
+  debates?: Debates;
   /** Review verdicts and rounds (standalone). Absent = no stamps or round chips. */
   challenges?: Challenges;
   /** Answer cards (standalone with --allow-control only). Absent = none. */
@@ -884,6 +886,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   resendAgentActivity(send, store);
   if (ctx.endedAgents) send(redactDeep(ctx.endedAgents.message()));
   for (const m of ctx.challenges?.messages() ?? []) send(redactDeep({ ...m }));
+  if (ctx.debates) send(redactDeep({ ...ctx.debates.message() }));
 
   // 9. Re-announce live terminals AFTER existingAgents, so a browser that
   // reloaded (or a second tab) rebuilds its drawer tabs. The PTY outlives the

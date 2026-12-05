@@ -106,6 +106,8 @@ components:
         - $ref: '#/components/schemas/AgentHandoff'
         - $ref: '#/components/schemas/ReviewVerdict'
         - $ref: '#/components/schemas/ReviewRounds'
+        # Debate room: agents challenging each other right now
+        - $ref: '#/components/schemas/DebateState'
         - $ref: '#/components/schemas/TeamSetup'
         # Failed tool calls (PostToolUseFailure)
         - $ref: '#/components/schemas/AgentToolError'
@@ -1814,6 +1816,57 @@ components:
           type: string
         count:
           type: integer
+
+    DebateState:
+      description: |
+        The debates running now, one per lead: teammates of the same lead
+        messaging each other (not the lead), or a review loop at round 2 or
+        more with the agents the lead spawned or messaged in the last 3
+        minutes. Empty `debates`: none. Throttled, resent on connect.
+      type: object
+      additionalProperties: false
+      required: [type, debates]
+      properties:
+        type:
+          const: debateState
+        debates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Debate'
+
+    Debate:
+      description: |
+        One lead's debate. A participant with `parentToolId` is the sub-agent
+        that tool of agent `id` spawned. `topic` is the lead's last spawn
+        description (redacted, at most 60 characters); `since` when it started
+        (ms epoch). `awaitingFeedback`: it ended because the lead asked the
+        owner; dropped on the lead's next turn.
+      type: object
+      additionalProperties: false
+      required: [leadId, participants, since]
+      properties:
+        leadId:
+          type: integer
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/DebateParticipant'
+        topic:
+          type: string
+        since:
+          type: integer
+        awaitingFeedback:
+          type: boolean
+
+    DebateParticipant:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          type: integer
+        parentToolId:
+          type: string
 
     EndedAgents:
       description: |

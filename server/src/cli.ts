@@ -36,6 +36,7 @@ import {
   TERMINAL_DISABLED_BY_FLAG_REASON,
   WILDCARD_HOSTNAMES,
 } from './constants.js';
+import { Debates } from './debates.js';
 import { EndedAgents } from './endedAgents.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
@@ -361,6 +362,7 @@ async function main(): Promise<void> {
       officeTeams.roleOf(id, name),
     );
     setChallengeListener(challenges);
+    const debates = new Debates(store, claudeProvider);
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
@@ -467,6 +469,7 @@ async function main(): Promise<void> {
       ptyManager,
       officeTeams,
       endedAgents,
+      debates,
       challenges,
       packageRoot,
       allowedHosts: args.allowedHosts,
@@ -583,6 +586,7 @@ async function main(): Promise<void> {
       endedAgents.dispose();
       setChallengeListener(null);
       challenges.dispose();
+      debates.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
       // every terminal is gone, and the next server starts with no agents.

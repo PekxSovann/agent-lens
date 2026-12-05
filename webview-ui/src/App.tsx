@@ -10,6 +10,7 @@ import {
   type BoardRow,
   boardTokenTotals,
   buildBoard,
+  debateLines,
   type SinceEntry,
   subTokensOf,
   trackSince,
@@ -118,6 +119,7 @@ function App() {
     endedAgents,
     reviewStamps,
     reviewRounds,
+    debates,
     toolErrors,
     replyCards,
     agentSeenActivity,
@@ -510,6 +512,7 @@ function App() {
     endedAgents,
   );
   trackSince(boardEntered, boardSections, Date.now);
+  const boardDebates = debateLines(debates, Object.values(boardSections).flat());
   // A token total's team, remembered past its badge: a finished sub-agent's badge
   // goes with it, its tokens stay in the team total.
   const [tokenTeams] = useState(() => new Map<string, string>());
@@ -708,6 +711,7 @@ function App() {
                   onShowTokensChange={onShowTokensChange}
                   replyCards={replyCards}
                   onReplyAction={controlAllowed ? handleReplyAction : undefined}
+                  debates={boardDebates}
                   mobile
                 />
               </div>
@@ -728,6 +732,7 @@ function App() {
                 onShowTokensChange={onShowTokensChange}
                 replyCards={replyCards}
                 onReplyAction={controlAllowed ? handleReplyAction : undefined}
+                debates={boardDebates}
               />
             </ZoomControls>
           )}

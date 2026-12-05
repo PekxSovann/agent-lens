@@ -17,7 +17,7 @@ import type { AgentState } from './types.js';
 const DEBUG_LOG_PATH = process.env['PIXEL_AGENTS_DEBUG_LOG'];
 
 /** Broadcast types whose strings get a redaction pass (agent*, subagent*, endedAgents, review*). */
-const REDACTED_BROADCAST = /^(agent|subagent|endedAgents$|review)/;
+const REDACTED_BROADCAST = /^(agent|subagent|endedAgents$|review|debateState$)/;
 
 function debugLogBroadcast(message: Record<string, unknown>): void {
   if (!DEBUG_LOG_PATH) return;

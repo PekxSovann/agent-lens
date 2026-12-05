@@ -8,6 +8,8 @@ import {
   type BoardBucket,
   type BoardRow,
   type boardTokenTotals,
+  type DebateLine,
+  debateText,
   formatSince,
   formatTokens,
   tokensLabel,
@@ -37,6 +39,8 @@ interface NeedsYouBoardProps {
   /** Answer cards (only a tokened office of a --allow-control server gets any). */
   replyCards?: ReplyPending[];
   onReplyAction?: (action: ReplyCardAction) => void;
+  /** One Debate line per running debate (debateLines). */
+  debates?: DebateLine[];
 }
 
 const SECTION_TEXT: Record<BoardBucket, string> = {
@@ -62,6 +66,7 @@ export function NeedsYouBoard({
   onShowTokensChange,
   replyCards = [],
   onReplyAction,
+  debates = [],
 }: NeedsYouBoardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -157,6 +162,22 @@ export function NeedsYouBoard({
           }`}
           onKeyDown={onEscape}
         >
+          {debates.map((debate) => (
+            <button
+              key={debate.leadId}
+              type="button"
+              className={`w-full text-left px-6 py-2 border-2 text-sm ${
+                debate.waiting ? 'border-status-permission' : 'border-border'
+              } ${debate.first ? 'cursor-pointer hover:bg-btn-hover focus-visible:outline-2 focus-visible:outline-accent-bright' : ''}`}
+              disabled={!debate.first}
+              onClick={() => debate.first && onSelect(debate.first)}
+              title={debate.first ? 'Follow the first agent in the debate' : undefined}
+              data-testid="board-debate"
+            >
+              <span aria-hidden="true">{debate.waiting ? '⚠ ' : '🗣 '}</span>
+              {debateText(debate, now)}
+            </button>
+          ))}
           <div className="flex flex-col gap-2 text-sm" data-testid="board-tokens">
             {totals && (
               <p

@@ -49,6 +49,7 @@ export default defineConfig([
       'src/characters/art/**',
       // Colour checks of the team badge need colour literals.
       'test/officeTeams.test.ts',
+      'test/debateRoom.test.ts',
     ],
     rules: {
       'pixel-agents/no-inline-colors': 'off',
