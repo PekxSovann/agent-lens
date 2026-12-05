@@ -199,7 +199,14 @@ export function standaloneHandshakeVerdict(
   allowedHostnames: ReadonlySet<string>,
 ): HandshakeVerdict {
   if (!standaloneTokenValid(url, token)) return 'bad-token';
+  return hostAllowed(host, allowedHostnames) ? 'privileged' : 'untrusted-host';
+}
+
+/** Whether a Host header names one of the allowed hosts (privilegedHostnames). */
+export function hostAllowed(
+  host: string | undefined,
+  allowedHostnames: ReadonlySet<string>,
+): boolean {
   const name = normalizeHostname(host);
-  if (name === null || !allowedHostnames.has(name)) return 'untrusted-host';
-  return 'privileged';
+  return name !== null && allowedHostnames.has(name);
 }

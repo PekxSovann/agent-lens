@@ -1,3 +1,4 @@
+import { redactDeep } from '../../core/src/redact.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { hasPromotedBackgroundAgent } from './teamUtils.js';
 
@@ -12,9 +13,11 @@ import { hasPromotedBackgroundAgent } from './teamUtils.js';
  * 5. Context usage
  */
 export function resendAgentActivity(
-  send: (message: Record<string, unknown>) => void,
+  rawSend: (message: Record<string, unknown>) => void,
   store: AgentStateStore,
 ): void {
+  // Same redaction pass as store.broadcast: a reconnecting client must not see more than a live one.
+  const send = (message: Record<string, unknown>) => rawSend(redactDeep(message));
   for (const [id, agent] of store) {
     // 1. Team metadata first — webview uses this to route tool messages correctly.
     // Derived teams (named background spawns) have a name and a lead link but NO

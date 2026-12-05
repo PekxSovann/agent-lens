@@ -4,6 +4,7 @@ import * as path from 'path';
 
 import { normalizeProjectPath } from '../../../../../core/src/normalizeProjectPath.js';
 import type { AgentEvent, HookProvider } from '../../../../../core/src/provider.js';
+import { redact } from '../../../../../core/src/redact.js';
 import {
   BASH_COMMAND_DISPLAY_MAX_LENGTH,
   TASK_DESCRIPTION_DISPLAY_MAX_LENGTH,
@@ -39,7 +40,8 @@ export function formatToolStatus(toolName: string, input?: unknown): string {
     case 'Write':
       return `Writing ${base(inp.file_path)}`;
     case 'Bash': {
-      const cmd = (inp.command as string) || '';
+      // Redacted before the cut, so a key split by the cut can't slip through.
+      const cmd = redact(typeof inp.command === 'string' ? inp.command : '');
       return `Running: ${cmd.length > BASH_COMMAND_DISPLAY_MAX_LENGTH ? cmd.slice(0, BASH_COMMAND_DISPLAY_MAX_LENGTH) + '\u2026' : cmd}`;
     }
     case 'Glob':
@@ -52,7 +54,7 @@ export function formatToolStatus(toolName: string, input?: unknown): string {
       return 'Searching the web';
     case 'Task':
     case 'Agent': {
-      const desc = typeof inp.description === 'string' ? inp.description : '';
+      const desc = typeof inp.description === 'string' ? redact(inp.description) : '';
       return desc
         ? `Subtask: ${desc.length > TASK_DESCRIPTION_DISPLAY_MAX_LENGTH ? desc.slice(0, TASK_DESCRIPTION_DISPLAY_MAX_LENGTH) + '\u2026' : desc}`
         : 'Running subtask';

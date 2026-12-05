@@ -104,9 +104,14 @@ export const SERVER_REGISTRY_PROTOCOL_VERSION = 1;
 
 // ── WebSocket close codes (application range 4000-4999) ────
 /** The handshake's token is missing or wrong: the embedded `/ws` Bearer header,
- *  or the `?token=` query on `/terminal/:agentId` (an untokened standalone `/ws`
- *  still connects, unprivileged -- see wsAuth.ts). */
+ *  or the `?token=` query on standalone `/ws` (unless --public-view) and
+ *  `/terminal/:agentId`. */
 export const WS_CLOSE_UNAUTHORIZED = 4001;
+/** Close reasons the browser shows as-is (kept under the 123-byte limit). */
+export const WS_REASON_TOKEN_REQUIRED =
+  'Token required: open the URL the CLI printed (it ends with ?token=...).';
+export const WS_REASON_HOST_NOT_ALLOWED =
+  'Host not allowed: restart the server with --allowed-host <this host name>.';
 
 /** Standalone mode: the handshake's Origin is not this server's own origin.
  *  WebSocket connects bypass CORS, so this is the only thing standing between
@@ -178,6 +183,9 @@ export const PTY_HOST_SCRIPT = 'pty-host.js';
 /** unavailableReason() when the operator opted out with --no-terminal. Shown
  *  verbatim as the disabled + Agent button's tooltip in the browser. */
 export const TERMINAL_DISABLED_BY_FLAG_REASON = 'Terminal disabled with --no-terminal.';
+/** unavailableReason() when control is off (no --allow-control). */
+export const TERMINAL_CONTROL_OFF_REASON =
+  'Control is off: restart the server with --allow-control to launch agents from the browser.';
 /** terminalAvailability reason for an UNPRIVILEGED /ws client (no valid token,
  *  or a Host outside the allowlist): the PTY may work, but this connection may
  *  not open one. Launching an agent starts a shell as the operator, so it is

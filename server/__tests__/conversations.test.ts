@@ -68,6 +68,15 @@ describe('conversations', () => {
       expect(conversationTitle(file)).toBe('Login');
     });
 
+    it('redacts a secret in the title (fake value)', () => {
+      const file = transcript(
+        uuid(9),
+        line({ type: 'last-prompt', lastPrompt: 'deploy with API_KEY=FAKEvalue' }),
+        1,
+      );
+      expect(conversationTitle(file)).toBe('deploy with API_KEY=[redacted]');
+    });
+
     it('falls back to the last prompt, and finds an early title past a long tail', () => {
       const short = transcript(uuid(2), line({ type: 'last-prompt', lastPrompt: 'hi\nthere' }), 1);
       expect(conversationTitle(short)).toBe('hi there');

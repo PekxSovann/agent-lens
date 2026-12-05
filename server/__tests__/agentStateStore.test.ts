@@ -222,6 +222,20 @@ describe('AgentStateStore', () => {
   });
 
   describe('events', () => {
+    it('broadcast redacts agent messages and leaves other payloads untouched', () => {
+      const cb = vi.fn();
+      store.on('broadcast', cb);
+      store.broadcast({ type: 'agentToolStart', id: 1, status: 'Running: export TOKEN=FAKE1' });
+      const layout = { type: 'layoutLoaded', layout: { note: 'token=keep-as-is' } };
+      store.broadcast(layout);
+      expect(cb).toHaveBeenNthCalledWith(1, {
+        type: 'agentToolStart',
+        id: 1,
+        status: 'Running: export TOKEN=[redacted]',
+      });
+      expect(cb).toHaveBeenNthCalledWith(2, layout);
+    });
+
     it('agentAdded fires on set() for new agent', () => {
       const cb = vi.fn();
       store.on('agentAdded', cb);

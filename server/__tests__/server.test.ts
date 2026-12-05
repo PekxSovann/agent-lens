@@ -74,14 +74,26 @@ describe('PixelAgentsServer', () => {
   });
 
   // 2. Health endpoint returns 200 + uptime
-  it('health endpoint returns 200 with uptime', async () => {
+  it('health endpoint returns 200 with uptime, and the PID only with the token', async () => {
     const config = await server.start();
     const res = await fetch(`http://127.0.0.1:${config.port}/api/health`);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { status: string; uptime: number; pid: number };
+    const body = (await res.json()) as { status: string; uptime: number; pid?: number };
     expect(body.status).toBe('ok');
     expect(body.uptime).toBeGreaterThanOrEqual(0);
-    expect(body.pid).toBe(process.pid);
+    expect(body.pid).toBeUndefined();
+    const tokened = await fetch(`http://127.0.0.1:${config.port}/api/health`, {
+      headers: { Authorization: `Bearer ${config.token}` },
+    });
+    expect(((await tokened.json()) as { pid?: number }).pid).toBe(process.pid);
+  });
+
+  it('health endpoint sends no CORS header for a foreign Origin', async () => {
+    const config = await server.start();
+    const res = await fetch(`http://127.0.0.1:${config.port}/api/health`, {
+      headers: { Origin: 'http://evil.example' },
+    });
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
   });
 
   // 3. Hook endpoint requires auth
@@ -261,7 +273,23 @@ describe('PixelAgentsServer', () => {
       terminal: true,
       host: '127.0.0.1',
       allowedHosts: ['a.example', 'b.example'],
+      allowControl: false,
+      publicView: false,
     });
+  });
+
+  it('reuses only when --allow-control and --public-view match', async () => {
+    const config1 = await server.start({ embedded: false });
+    const control = new PixelAgentsServer();
+    expect((await control.start({ embedded: false, allowControl: true })).port).not.toBe(
+      config1.port,
+    );
+    const publicView = new PixelAgentsServer();
+    expect((await publicView.start({ embedded: false, publicView: true })).port).not.toBe(
+      config1.port,
+    );
+    control.stop();
+    publicView.stop();
   });
 
   it('reuses only when the allowed hosts match (order and case aside)', async () => {

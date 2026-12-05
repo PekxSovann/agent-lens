@@ -30,6 +30,7 @@ import {
   MAX_PORT,
   MIN_PORT,
   PTY_HOST_SCRIPT,
+  TERMINAL_CONTROL_OFF_REASON,
   TERMINAL_DISABLED_BY_FLAG_REASON,
   WILDCARD_HOSTNAMES,
 } from './constants.js';
@@ -73,6 +74,12 @@ export interface CliArgs {
   ptyHost: boolean;
   /** --pty-host-socket: where that process listens (default under ~/.pixel-agents). */
   ptyHostSocket?: string;
+  /** --allow-control: the browser may launch, resume and close agents, set the
+   *  permission posture and use the terminal. Off by default (watch only). */
+  allowControl: boolean;
+  /** --public-view: a tokenless browser may watch (read-only), under an allowed
+   *  Host. Off by default: every /ws connection needs the token. */
+  publicView: boolean;
 }
 
 /** Thrown by parseArgs on an invalid --port. Kept separate from process.exit so
@@ -87,6 +94,8 @@ export function parseArgs(argv: string[]): CliArgs {
     allowedHosts: [],
     rotateToken: false,
     ptyHost: false,
+    allowControl: false,
+    publicView: false,
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--port' || argv[i] === '-p') {
@@ -123,6 +132,10 @@ export function parseArgs(argv: string[]): CliArgs {
       args.rotateToken = true;
     } else if (argv[i] === '--no-terminal') {
       args.terminal = false;
+    } else if (argv[i] === '--allow-control') {
+      args.allowControl = true;
+    } else if (argv[i] === '--public-view') {
+      args.publicView = true;
     } else if (argv[i] === '--pty-host') {
       args.ptyHost = true;
     } else if (argv[i] === '--pty-host-socket') {
@@ -142,6 +155,12 @@ Options:
                         it, only localhost and a specific --host are privileged
   --rotate-token        Replace the server token. Every URL that carried the
                         old one (bookmarks, other devices) stops working
+  --allow-control       Let the tokened browser act on agents: launch, resume,
+                        close, skip-permissions mode, embedded terminal.
+                        Off by default (watch only; hooks setup still works)
+  --public-view         Let browsers WITHOUT the token watch (read-only), at
+                        localhost, a specific --host or an --allowed-host name.
+                        Off by default: every connection needs the token
   --no-terminal         Disable the embedded terminal (watch agents only; no
                         launching or attaching from the browser)
   --pty-host            Development only: run agents' terminals in a separate
@@ -259,6 +278,7 @@ async function connectPtyHost(distRoot: string, socketPath: string): Promise<Rem
  */
 async function openTerminalSessions(args: CliArgs, distRoot: string): Promise<TerminalSessions> {
   if (!args.terminal) return PtySessionManager.disabled(TERMINAL_DISABLED_BY_FLAG_REASON);
+  if (!args.allowControl) return PtySessionManager.disabled(TERMINAL_CONTROL_OFF_REASON);
   if (args.ptyHost) {
     return connectPtyHost(distRoot, args.ptyHostSocket ?? defaultPtyHostSocket());
   }
@@ -428,6 +448,8 @@ async function main(): Promise<void> {
       packageRoot,
       allowedHosts: args.allowedHosts,
       rotateToken: args.rotateToken,
+      allowControl: args.allowControl,
+      publicView: args.publicView,
     });
     currentConfig = { port: config.port, token: config.token };
     if (args.rotateToken) {
@@ -436,7 +458,18 @@ async function main(): Promise<void> {
       );
     }
 
-    reportTerminalStatus(ptyManager, args.host, args.terminal);
+    console.log(
+      args.allowControl
+        ? '[Pixel Agents] Control ON (--allow-control): the tokened browser can launch, resume and close agents.'
+        : '[Pixel Agents] Control OFF: the browser can watch agents but not launch, resume or close them. Restart with --allow-control to turn it on.',
+    );
+    if (args.publicView) {
+      console.log(
+        '[Pixel Agents] Public view ON (--public-view): browsers without the token can watch (read-only).',
+      );
+    }
+    // Control off already said the terminal is off (the line above).
+    if (args.allowControl) reportTerminalStatus(ptyManager, args.host, args.terminal);
 
     // An installed usage bridge runs the script from ~/.pixel-agents/hooks/:
     // bring it up to this version's copy.

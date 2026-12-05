@@ -12,7 +12,11 @@ import {
   handleClientMessage,
 } from '../src/clientMessageHandler.js';
 import { getHooksEnabled, readConfig, setHooksEnabled } from '../src/configPersistence.js';
-import { MAX_CHARACTER_REPEAT, TERMINAL_REQUIRES_TOKEN_REASON } from '../src/constants.js';
+import {
+  MAX_CHARACTER_REPEAT,
+  TERMINAL_CONTROL_OFF_REASON,
+  TERMINAL_REQUIRES_TOKEN_REASON,
+} from '../src/constants.js';
 import { FileStateAdapter } from '../src/fileStateAdapter.js';
 import { getPaletteCount, setExternalCharacterCount } from '../src/paletteAssigner.js';
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
@@ -894,9 +898,11 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
 
   /** Tokened connection by default -- the terminal is a privileged surface, so
    *  every happy path below is what a client that opened the CLI's URL sees.
-   *  The untokened cases pass `privileged: false` explicitly. */
+   *  The untokened cases pass `privileged: false` explicitly. Control is on
+   *  (--allow-control) because these exercise control itself; the control-off
+   *  cases pass `allowControl: false`. */
   function ctx(overrides: Partial<ClientMessageContext> = {}): ClientMessageContext {
-    return { store, cache: null, privileged: true, ...overrides };
+    return { store, cache: null, privileged: true, allowControl: true, ...overrides };
   }
 
   function dispatch(msg: Record<string, unknown>, context: ClientMessageContext): void {
@@ -981,6 +987,60 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
     const types = sent.map((m) => m.type);
     expect(types).not.toContain('terminalAvailability');
     expect(types).not.toContain('terminalSessionOpened');
+  });
+
+  // ── Control off (no --allow-control) ─────────────────────────
+
+  it('control off: refuses launchAgent, resumeConversation and closeAgent', () => {
+    const { manager, spawned } = workingPtyManager();
+    const off = ctx({ ptyManager: manager, runtime, allowControl: false });
+    store.set(1, makeAgent(1));
+    manager.create({ agentId: 1, command: 'claude', args: [], cwd: tempHome, env: {} });
+    const before = spawned.length;
+
+    dispatch({ type: 'launchAgent', directoryPath: tempHome }, off);
+    dispatch({ type: 'resumeConversation', sessionId: 'session-9', directoryPath: tempHome }, off);
+    dispatch({ type: 'closeAgent', id: 1 }, off);
+
+    expect(spawned.length).toBe(before);
+    expect(spawned[0].killSignals).toEqual([]);
+    expect(store.has(1)).toBe(true);
+  });
+
+  it('control off: refuses setBypassPermissions and answers with the real posture', () => {
+    dispatch({ type: 'setBypassPermissions', enabled: true }, ctx({ allowControl: false }));
+
+    expect(store.getAdapter()?.getSetting('pixel-agents.bypassPermissions', false)).toBe(false);
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: 'settingsLoaded', bypassPermissions: false }),
+    );
+  });
+
+  it('control off: refuses an unknown (future) message type by default', () => {
+    dispatch({ type: 'someFutureAgentAction', id: 1 }, ctx({ allowControl: false }));
+    expect(sent).toEqual([]);
+    expect(broadcasts).toEqual([]);
+  });
+
+  it('control off: still allows ~/.pixel-agents edits (Areas, display settings)', () => {
+    const off = ctx({ allowControl: false });
+    dispatch({ type: 'saveAreaMappings', mappings: { '/proj': ['area-1'] } }, off);
+    dispatch({ type: 'setShowAreas', enabled: true }, off);
+
+    expect(readConfig().standalone.areaMappings).toEqual({ '/proj': ['area-1'] });
+    expect(store.getAdapter()?.getSetting('pixel-agents.showAreas', false)).toBe(true);
+  });
+
+  it('control off: the terminal reports the control-off reason', () => {
+    const manager = PtySessionManager.disabled(TERMINAL_CONTROL_OFF_REASON);
+
+    dispatch({ type: 'webviewReady' }, ctx({ ptyManager: manager, allowControl: false }));
+
+    expect(sent).toContainEqual({
+      type: 'terminalAvailability',
+      available: false,
+      reason: TERMINAL_CONTROL_OFF_REASON,
+    });
   });
 
   // ── webviewReady: live-session re-announcement ───────────────

@@ -28,6 +28,11 @@ describe('watchJsonFile', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  it.skipIf(process.platform === 'win32')('writes the file owner-only (0600)', () => {
+    writeJsonAtomic(file, { n: 1 });
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+  });
+
   it('reports an external change', async () => {
     await tick();
     fs.writeFileSync(file, JSON.stringify({ n: 1 }));

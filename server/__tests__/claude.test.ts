@@ -294,5 +294,13 @@ describe('claudeProvider', () => {
     it('handles undefined input', () => {
       expect(claudeProvider.formatToolStatus('Read', undefined)).toBe('Reading ');
     });
+    it('redacts secrets in Bash commands and Task descriptions (fake values)', () => {
+      expect(claudeProvider.formatToolStatus('Bash', { command: 'TOKEN=FAKEvalue npm t' })).toBe(
+        'Running: TOKEN=[redacted] npm t',
+      );
+      expect(
+        claudeProvider.formatToolStatus('Agent', { description: 'use AKIAIOSFODNN7EXAMPLE' }),
+      ).toBe('Subtask: use [redacted]');
+    });
   });
 });

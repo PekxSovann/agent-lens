@@ -23,6 +23,10 @@ export interface StandaloneAccess {
   host: string;
   /** Normalized, sorted `--allowed-host` names. */
   allowedHosts: string[];
+  /** --allow-control: tokened clients may act on agents. Absent (older entry) = false. */
+  allowControl?: boolean;
+  /** --public-view: tokenless clients may watch. Absent (older entry) = false. */
+  publicView?: boolean;
 }
 
 /** Complete per-server discovery record stored in the multi-server registry. */
@@ -48,6 +52,8 @@ export function sameStandaloneAccess(
   return (
     running.terminal === wanted.terminal &&
     running.host === wanted.host &&
+    (running.allowControl ?? false) === (wanted.allowControl ?? false) &&
+    (running.publicView ?? false) === (wanted.publicView ?? false) &&
     running.allowedHosts.length === wanted.allowedHosts.length &&
     running.allowedHosts.every((h, i) => h === wanted.allowedHosts[i])
   );

@@ -386,7 +386,7 @@ export function writeConfig(config: PixelAgentsConfig): boolean {
     }
     const json = JSON.stringify(config, null, 2);
     const tmpPath = filePath + '.tmp';
-    fs.writeFileSync(tmpPath, json, 'utf-8');
+    fs.writeFileSync(tmpPath, json, { encoding: 'utf-8', mode: 0o600 });
     fs.renameSync(tmpPath, filePath);
     return true;
   } catch (err) {

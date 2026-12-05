@@ -25,7 +25,7 @@ export function writeJsonAtomic(
 ): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmpPath = filePath + '.tmp';
-  fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), 'utf-8');
+  fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), { encoding: 'utf-8', mode: 0o600 });
   fs.renameSync(tmpPath, filePath);
   if (reportToWatchers) return;
   for (const mark of ownWriteMarks.get(filePath) ?? []) mark();

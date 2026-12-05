@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 
 import { isRecord } from '../../../../../core/src/isRecord.js';
+import { redact } from '../../../../../core/src/redact.js';
 import { CONVERSATION_TITLE_MAX_CHARS, CONVERSATION_TITLE_SCAN_BYTES } from './constants.js';
 
 /**
@@ -82,7 +83,7 @@ function readChunk(fd: number, start: number, end: number): string {
 
 /** One line, at most CONVERSATION_TITLE_MAX_CHARS. */
 function clip(title: string): string {
-  const line = title.replace(/\s+/g, ' ').trim();
+  const line = redact(title).replace(/\s+/g, ' ').trim();
   return line.length > CONVERSATION_TITLE_MAX_CHARS
     ? `${line.slice(0, CONVERSATION_TITLE_MAX_CHARS - 1)}…`
     : line;

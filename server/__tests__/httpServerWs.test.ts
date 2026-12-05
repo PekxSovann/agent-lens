@@ -4,7 +4,11 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
-import { WS_CLOSE_FORBIDDEN_ORIGIN, WS_CLOSE_UNAUTHORIZED } from '../src/constants.js';
+import {
+  WS_CLOSE_FORBIDDEN_ORIGIN,
+  WS_CLOSE_UNAUTHORIZED,
+  WS_REASON_TOKEN_REQUIRED,
+} from '../src/constants.js';
 
 // Isolated temp HOME: the server writes ~/.pixel-agents/{server.json,servers/}
 // and the consent assertions below read ~/.pixel-agents/config.json.
@@ -120,9 +124,12 @@ describe('/ws connection gate', () => {
     }
   });
 
-  async function startStandalone(): Promise<{ port: number }> {
+  async function startStandalone(
+    access: { publicView?: boolean } = {},
+  ): Promise<{ port: number; token: string }> {
     const config = await server.start({
       embedded: false,
+      ...access,
       store: new AgentStateStore(),
       // Mirrors the standalone CLI's own side effect (server/src/cli.ts): an
       // enable toggle over this socket IS the consent grant. Wired here so the
@@ -131,7 +138,7 @@ describe('/ws connection gate', () => {
         if (enabled) grantHooksConsent(providerId);
       },
     });
-    return { port: config.port };
+    return { port: config.port, token: config.token };
   }
 
   // 1. THE finding: a WebSocket connect is not blocked by CORS, so a page the
@@ -160,11 +167,15 @@ describe('/ws connection gate', () => {
   });
 
   // 2. The SPA's own origin (what the browser sends after loading the page from
-  //    this very server) connects normally.
-  it('accepts a same-origin standalone connection', async () => {
-    const { port } = await startStandalone();
+  //    this very server), carrying the token from the printed URL, connects.
+  //    (Changed for S3: tokenless watching now needs --public-view.)
+  it('accepts a same-origin tokened standalone connection', async () => {
+    const { port, token } = await startStandalone();
 
-    const result = await connect(port, { Origin: `http://127.0.0.1:${port.toString()}` });
+    const result = await connectTo(
+      `ws://127.0.0.1:${port.toString()}/ws?token=${encodeURIComponent(token)}`,
+      { Origin: `http://127.0.0.1:${port.toString()}` },
+    );
     sockets.push(result.socket);
 
     expect(result.accepted).toBe(true);
@@ -175,17 +186,69 @@ describe('/ws connection gate', () => {
     expect(await settled).not.toBeNull();
   });
 
-  // 3. A non-browser client (no Origin header) still CONNECTS — watching the
-  //    office is the standalone server's job, and `--host` exposing it to the
-  //    LAN is documented. What it must not do is grant consent; see the
-  //    privileged-message tests below.
-  it('accepts a standalone connection with no Origin header', async () => {
-    const { port } = await startStandalone();
+  // 3. A non-browser client (no Origin header) still CONNECTS under
+  //    --public-view (read-only; see the privileged-message tests below).
+  //    (Changed for S3: without --public-view it needs the token, see below.)
+  it('accepts a standalone connection with no Origin header under --public-view', async () => {
+    const { port } = await startStandalone({ publicView: true });
 
     const result = await connect(port);
     sockets.push(result.socket);
 
     expect(result.accepted).toBe(true);
+  });
+
+  // ── S3: token required for every /ws connection (default) ──
+
+  it('refuses a tokenless standalone connection with a reason', async () => {
+    const { port } = await startStandalone();
+
+    const closed = new Promise<string>((resolve) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port.toString()}/ws`, {
+        headers: { Origin: `http://127.0.0.1:${port.toString()}` },
+      });
+      sockets.push(socket);
+      socket.on('close', (code: number, reason: Buffer) =>
+        resolve(`${code.toString()} ${reason.toString()}`),
+      );
+      socket.on('error', () => {});
+    });
+    expect(await closed).toBe(`${WS_CLOSE_UNAUTHORIZED.toString()} ${WS_REASON_TOKEN_REQUIRED}`);
+  });
+
+  it('refuses a wrong-token standalone connection', async () => {
+    const { port } = await startStandalone();
+
+    const result = await connectTo(`ws://127.0.0.1:${port.toString()}/ws?token=not-the-token`);
+    sockets.push(result.socket);
+
+    expect(result.accepted).toBe(false);
+    expect(result.closeCode).toBe(WS_CLOSE_UNAUTHORIZED);
+  });
+
+  it('refuses a tokened connection under a Host outside the allow-list', async () => {
+    const { port, token } = await startStandalone();
+    const forged = `evil.example:${port.toString()}`;
+
+    const result = await connectTo(
+      `ws://127.0.0.1:${port.toString()}/ws?token=${encodeURIComponent(token)}`,
+      { Host: forged, Origin: `http://${forged}` },
+    );
+    sockets.push(result.socket);
+
+    expect(result.accepted).toBe(false);
+    expect(result.closeCode).toBe(WS_CLOSE_FORBIDDEN_ORIGIN);
+  });
+
+  it('--public-view still refuses a tokenless connection under an unlisted Host', async () => {
+    const { port } = await startStandalone({ publicView: true });
+    const forged = `evil.example:${port.toString()}`;
+
+    const result = await connect(port, { Host: forged, Origin: `http://${forged}` });
+    sockets.push(result.socket);
+
+    expect(result.accepted).toBe(false);
+    expect(result.closeCode).toBe(WS_CLOSE_FORBIDDEN_ORIGIN);
   });
 
   // 4. An unparseable Origin is not a same-origin browser request.
@@ -273,11 +336,15 @@ describe('/ws privileged-message gate', () => {
     }
   });
 
+  // --public-view: the read-only (tokenless) watcher these tests pin only
+  // exists with it since S3; without it the connection itself is refused
+  // (see the connection-gate tests above).
   async function startStandalone(
     allowedHosts: string[] = [],
   ): Promise<{ port: number; token: string }> {
     const config = await server.start({
       embedded: false,
+      publicView: true,
       allowedHosts,
       store: new AgentStateStore(),
       // The real cli.ts side effect, minus the actual install: an enable
@@ -309,8 +376,10 @@ describe('/ws privileged-message gate', () => {
     const result = await connect(port, { Origin: `http://${forged}`, Host: forged });
     sockets.push(result.socket);
 
-    // The connection gate passes — that is precisely the residual.
-    expect(result.accepted).toBe(true);
+    // Changed for S3: the Host allow-list now applies to every connection, so
+    // the rebound page doesn't even get to watch.
+    expect(result.accepted).toBe(false);
+    expect(result.closeCode).toBe(WS_CLOSE_FORBIDDEN_ORIGIN);
 
     await sendToggle(result.socket, true);
     expect(sideEffects).toEqual([]);
@@ -422,7 +491,8 @@ describe('/ws privileged-message gate', () => {
       { Origin: `http://${forged}`, Host: forged },
     );
     sockets.push(result.socket);
-    expect(result.accepted).toBe(true);
+    // Changed for S3: refused outright (Host allow-list on every connection).
+    expect(result.accepted).toBe(false);
 
     await sendToggle(result.socket, true);
     expect(sideEffects).toEqual([]);

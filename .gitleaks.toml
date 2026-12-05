@@ -1,15 +1,13 @@
 # Gitleaks configuration
 # https://github.com/gitleaks/gitleaks#configuration
-#
-# Add allowlist entries below to handle false positives.
-# See: https://github.com/gitleaks/gitleaks/wiki/Configuration#allowlists
+
+# Without this, gitleaks runs with zero rules and the pre-commit scan catches nothing.
+[extend]
+useDefault = true
 
 [allowlist]
-# Example: allow a specific commit
-# commits = ["abc1234"]
-#
-# Example: allow a specific file path
-# paths = ["path/to/file"]
-#
-# Example: allow a regex pattern
-# regexes = ["example-pattern"]
+# Tests that use fake, pattern-valid secrets on purpose.
+paths = [
+  '''server/__tests__/redact\.test\.ts''',
+  '''server/__tests__/httpServerLog\.test\.ts''',
+]

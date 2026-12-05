@@ -81,6 +81,10 @@ export class PixelAgentsServer {
      *  the old one. Refused while another standalone server is running: it
      *  would keep honouring the old token until it restarts. */
     rotateToken?: boolean;
+    /** Standalone --allow-control (see HttpServerOptions.allowControl). */
+    allowControl?: boolean;
+    /** Standalone --public-view (see HttpServerOptions.publicView). */
+    publicView?: boolean;
   }): Promise<ServerConfig> {
     const embedded = options?.embedded ?? true;
     const wantsSpa = !embedded;
@@ -91,6 +95,8 @@ export class PixelAgentsServer {
           terminal: options?.ptyManager?.enabled ?? false,
           host,
           allowedHosts: normalizedAllowedHosts(options?.allowedHosts ?? []),
+          allowControl: options?.allowControl ?? false,
+          publicView: options?.publicView ?? false,
         };
 
     // Capability-based reuse: an embedded (VS Code) caller only reuses another
@@ -147,6 +153,8 @@ export class PixelAgentsServer {
       ptyManager: options?.ptyManager,
       packageRoot: options?.packageRoot,
       allowedHosts: standalone?.allowedHosts,
+      allowControl: standalone?.allowControl,
+      publicView: standalone?.publicView,
     });
 
     this.app = app;

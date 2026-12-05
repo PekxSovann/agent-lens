@@ -137,7 +137,7 @@ export class FileStateAdapter implements StateAdapter {
       }
       const json = JSON.stringify(state, null, 2);
       const tmpPath = this.stateFilePath + '.tmp';
-      fs.writeFileSync(tmpPath, json, 'utf-8');
+      fs.writeFileSync(tmpPath, json, { encoding: 'utf-8', mode: 0o600 });
       fs.renameSync(tmpPath, this.stateFilePath);
     } catch (err) {
       console.error('[Pixel Agents] Failed to write adapter state:', err);

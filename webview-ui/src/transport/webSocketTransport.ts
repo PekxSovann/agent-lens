@@ -8,6 +8,10 @@ import type { ClientMessage, ServerMessage } from '../../../core/src/messages.js
 import { reconnectDelayMs } from './reconnectBackoff.js';
 import type { MessageTransport, TransportState } from './types.js';
 
+/** Application close codes the server uses to refuse a connection
+ *  (server/src/constants.ts: WS_CLOSE_UNAUTHORIZED, WS_CLOSE_FORBIDDEN_ORIGIN). */
+const SERVER_REFUSAL_CODES = new Set([4001, 4003]);
+
 /**
  * WebSocket transport for standalone browser mode.
  * Connects to the Pixel Agents server via WebSocket for bidirectional messaging.
@@ -25,6 +29,8 @@ export class WebSocketTransport implements MessageTransport {
   private _state: TransportState = TRANSPORT_STATE_CONNECTING;
   private readonly _ready: Promise<void>;
   private resolveReady!: () => void;
+  /** Why the server refused this connection, when it did (shown to the user). */
+  refusal: string | null = null;
 
   constructor(url: string) {
     this.url = url;
@@ -78,7 +84,14 @@ export class WebSocketTransport implements MessageTransport {
       }
     };
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (e: CloseEvent) => {
+      // The server refused us (no token, Host not allowed): retrying can't fix
+      // that, so stop and keep its reason for the connection badge.
+      if (!this.disposed && SERVER_REFUSAL_CODES.has(e.code)) {
+        this.refusal = e.reason || 'The server refused this connection.';
+        this.setState(TRANSPORT_STATE_DISCONNECTED);
+        return;
+      }
       if (!this.disposed) {
         this.setState(TRANSPORT_STATE_RECONNECTING);
         this.scheduleReconnect();

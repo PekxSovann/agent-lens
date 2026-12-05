@@ -1,4 +1,3 @@
-import fastifyCors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -19,6 +18,8 @@ import {
   USAGE_API_PREFIX,
   WS_CLOSE_FORBIDDEN_ORIGIN,
   WS_CLOSE_UNAUTHORIZED,
+  WS_REASON_HOST_NOT_ALLOWED,
+  WS_REASON_TOKEN_REQUIRED,
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
 import { hookProviderById } from './providers/index.js';
@@ -32,6 +33,7 @@ import {
 } from './usageLimits.js';
 import {
   bearerTokenValid,
+  hostAllowed,
   isAllowedWebSocketOrigin,
   privilegedHostnames,
   redactTokenQuery,
@@ -72,6 +74,12 @@ export interface HttpServerOptions {
    *  privileged standalone handshake may arrive under -- e.g. a reverse proxy's
    *  public name. See wsAuth.privilegedHostnames. */
   allowedHosts?: readonly string[];
+  /** Standalone --allow-control: tokened clients may act on agents. Embedded
+   *  (VS Code) always may -- the editor owns that surface. */
+  allowControl?: boolean;
+  /** Standalone --public-view: a tokenless /ws client may watch (read-only).
+   *  Without it every /ws connection needs the token. */
+  publicView?: boolean;
 }
 
 /** Result of createHttpServer(). */
@@ -98,7 +106,8 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     bodyLimit: MAX_HOOK_BODY_SIZE,
   });
 
-  await app.register(fastifyCors, { origin: true });
+  // No CORS: nothing cross-origin reads this server (the hook script is not a
+  // browser, the SPA is same-origin), and reflecting any origin let any page read it.
   await app.register(fastifyWebsocket);
 
   // Static SPA serving (standalone mode only)
@@ -118,7 +127,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
   const host = options.host ?? '127.0.0.1';
   const allowedHostnames = privilegedHostnames(host, options.allowedHosts ?? []);
 
-  registerHealthRoute(app);
+  registerHealthRoute(app, options.token);
   registerHookRoute(app, options);
   registerUsageRoute(app, options);
   registerWebSocketRoute(app, options, allowedHostnames);
@@ -139,11 +148,12 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
 
 // ── Health ──────────────────────────────────────────────────────
 
-function registerHealthRoute(app: FastifyInstance): void {
-  app.get('/api/health', async () => ({
+function registerHealthRoute(app: FastifyInstance, token: string): void {
+  app.get('/api/health', async (request) => ({
     status: 'ok',
     uptime: Math.floor((Date.now() - startTime) / 1000),
-    pid: process.pid,
+    // The PID only for a caller holding the token (nothing reads it today).
+    ...(bearerTokenValid(request.headers.authorization, token) ? { pid: process.pid } : {}),
   }));
 }
 
@@ -217,11 +227,11 @@ function registerWebSocketRoute(
   allowedHostnames: ReadonlySet<string>,
 ): void {
   app.get('/ws', { websocket: true }, (socket, request) => {
-    // CONNECTION gate. Embedded (VS Code) requires the Bearer token. Standalone
-    // requires a same-origin handshake instead (isAllowedWebSocketOrigin), so a
-    // non-browser local client with no Origin can still watch the office. What
-    // may be DONE over an accepted connection is a separate question, decided
-    // below.
+    // CONNECTION gate. Embedded (VS Code) requires the Bearer token.
+    // Standalone requires a same-origin handshake (isAllowedWebSocketOrigin),
+    // then the server token AND a Host in the allow-list -- watching included,
+    // so a DNS-rebound page gets nothing. --public-view lets a tokenless client
+    // watch (read-only), still only under an allowed Host.
     if (options.embedded) {
       if (!bearerTokenValid(request.headers.authorization, options.token)) {
         socket.close(WS_CLOSE_UNAUTHORIZED, 'unauthorized');
@@ -247,15 +257,21 @@ function registerWebSocketRoute(
         options.token,
         allowedHostnames,
       );
-      privileged = verdict === 'privileged';
-      if (verdict === 'untrusted-host') {
-        // The operator has the right URL but reached us under a name they never
-        // listed (typically a reverse proxy). Say how to fix it, or the session
-        // silently stays watch-only.
-        console.warn(
-          `[Pixel Agents] Tokened connection via Host "${request.headers.host ?? ''}" is read-only: restart with --allowed-host <that name> to allow changes from it.`,
-        );
+      // Token first, so an untokened probe learns nothing about the allowlist.
+      if (verdict === 'bad-token' && !options.publicView) {
+        socket.close(WS_CLOSE_UNAUTHORIZED, WS_REASON_TOKEN_REQUIRED);
+        return;
       }
+      if (!hostAllowed(request.headers.host, allowedHostnames)) {
+        // The operator may have the right URL but reached us under a name they
+        // never listed (typically a reverse proxy). Say how to fix it.
+        console.warn(
+          `[Pixel Agents] Refused a /ws connection via Host "${request.headers.host ?? ''}": restart with --allowed-host <that name> to allow it.`,
+        );
+        socket.close(WS_CLOSE_FORBIDDEN_ORIGIN, WS_REASON_HOST_NOT_ALLOWED);
+        return;
+      }
+      privileged = verdict === 'privileged';
     }
 
     const { store } = options;
@@ -294,6 +310,7 @@ function registerWebSocketRoute(
           onReloadAssets: options.onReloadAssets,
           packageRoot: options.packageRoot,
           privileged,
+          allowControl: options.embedded || options.allowControl === true,
           ptyManager: options.ptyManager,
         });
       } catch {

@@ -134,6 +134,12 @@ describe('parseArgs', () => {
   });
 
   // 12. --allowed-host is repeatable and validated; --rotate-token is a switch
+  it('defaults control and public view to off; --allow-control / --public-view turn them on', () => {
+    expect(parseArgs([])).toMatchObject({ allowControl: false, publicView: false });
+    expect(parseArgs(['--allow-control'])).toMatchObject({ allowControl: true, publicView: false });
+    expect(parseArgs(['--public-view'])).toMatchObject({ allowControl: false, publicView: true });
+  });
+
   it('collects repeated --allowed-host values', () => {
     expect(parseArgs([]).allowedHosts).toEqual([]);
     expect(

@@ -90,6 +90,12 @@ export interface ClientMessageContext {
    * it gets the safe answer.
    */
   privileged?: boolean;
+  /**
+   * Whether a privileged client may act on agents (--allow-control): launch,
+   * resume, close, the permission posture, the terminal. Off = only the types in
+   * ALLOWED_WITHOUT_CONTROL pass. Defaults to false (the safe answer).
+   */
+  allowControl?: boolean;
   /** The package root holding dist/hooks/, from which the Usage Bars toggle
    *  installs the status line bridge. Absent = this host cannot install it. */
   packageRoot?: string;
@@ -108,6 +114,44 @@ const KEY_HOOKS_INFO_SHOWN = 'pixel-agents.hooksInfoShown';
 const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
 const KEY_BYPASS_PERMISSIONS = 'pixel-agents.bypassPermissions';
 const KEY_SHOW_HOST_DIRECTORIES = 'pixel-agents.showHostDirectories';
+
+/**
+ * What a tokened client may send while control is off (no --allow-control):
+ * watching, one-time setup the user explicitly consents to (hooks, usage bars),
+ * and edits that only touch ~/.pixel-agents (layout, characters, seats,
+ * Directories, Areas, display settings). NOT here, so refused: launchAgent,
+ * resumeConversation, closeAgent, setBypassPermissions, addExternalAssetDirectory
+ * (loads files from any path), and every unknown or future type.
+ */
+const ALLOWED_WITHOUT_CONTROL: ReadonlySet<string> = new Set([
+  'webviewReady',
+  'requestDiagnostics',
+  'requestConversations',
+  'searchConversations',
+  'saveLayout',
+  'saveCharacterProfiles',
+  'saveAgentSeats',
+  'saveCardOrder',
+  'saveAreaMappings',
+  'saveDirectory',
+  'removeDirectory',
+  'requestDirectorySuggestions',
+  'removeExternalAssetDirectory',
+  'setSoundEnabled',
+  'setLastSeenVersion',
+  'setAlwaysShowLabels',
+  'setGhostHeadlessAgents',
+  'setWatchAllSessions',
+  'setShowAreas',
+  'setShowHostDirectories',
+  'setHooksInfoShown',
+  'setHooksEnabled',
+  'hooksConsentResponse',
+  'setUsageBridgeEnabled',
+]);
+
+const CONTROL_OFF_REFUSAL =
+  '(control is off). Restart the server with --allow-control to launch, resume or close agents from the browser.';
 
 /** The provider whose conversations the sidebar lists and resumes: the first
  *  that names them and can launch (HookProvider.conversationTitle). */
@@ -166,6 +210,12 @@ export function handleClientMessage(
   // someone remembers to gate it.
   if (!ctx.privileged && msg.type !== 'webviewReady') {
     refuseReadOnly(msg, send, ctx);
+    return;
+  }
+  // Control off: an allow-list, so a type added later is refused until someone
+  // decides it doesn't act on agents.
+  if (!ctx.allowControl && !ALLOWED_WITHOUT_CONTROL.has(String(msg.type))) {
+    refuseReadOnly(msg, send, ctx, CONTROL_OFF_REFUSAL);
     return;
   }
 
@@ -806,7 +856,8 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
 const reportedRefusals = new Set<string>();
 
 /**
- * Drop a message from a read-only (unprivileged) client. Where the UI changes
+ * Drop a message from a read-only (unprivileged) client, or an agent action
+ * while control is off (`why` says which). Where the UI changes
  * optimistically before the server answers, the refused client is re-sent the
  * real state so the control snaps back instead of showing a change that was
  * never made -- the same "answer with the truth" rule as a failed hooks install.
@@ -815,13 +866,13 @@ function refuseReadOnly(
   msg: Record<string, unknown>,
   send: WsSend,
   ctx: ClientMessageContext,
+  why = 'from a read-only client. Changes need the tokened URL the CLI printed (at localhost or an --allowed-host name).',
 ): void {
   const type = String(msg.type);
-  if (!reportedRefusals.has(type)) {
-    reportedRefusals.add(type);
-    console.warn(
-      `[Pixel Agents] Ignoring ${type} from a read-only client. Changes need the tokened URL the CLI printed (at localhost or an --allowed-host name).`,
-    );
+  const key = `${type} ${why}`;
+  if (!reportedRefusals.has(key)) {
+    reportedRefusals.add(key);
+    console.warn(`[Pixel Agents] Ignoring ${type} ${why}`);
   }
   switch (msg.type) {
     case 'setHooksEnabled': {

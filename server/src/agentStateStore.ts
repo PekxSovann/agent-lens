@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { appendFileSync } from 'node:fs';
 
 import type { StateAdapter } from '../../core/src/adapter.js';
+import { redactDeep } from '../../core/src/redact.js';
 import type { PersistedAgent } from '../../core/src/schemas.js';
 import { toPersistedAgent } from './agentPersistence.js';
 import type { AgentState } from './types.js';
@@ -13,6 +14,9 @@ import type { AgentState } from './types.js';
  * local repro. Zero cost when the env var is unset.
  */
 const DEBUG_LOG_PATH = process.env['PIXEL_AGENTS_DEBUG_LOG'];
+
+/** Broadcast types whose strings get a redaction pass (agent*, subagent*). */
+const REDACTED_BROADCAST = /^(agent|subagent)/;
 
 function debugLogBroadcast(message: Record<string, unknown>): void {
   if (!DEBUG_LOG_PATH) return;
@@ -136,8 +140,11 @@ export class AgentStateStore {
   // ── Broadcast (replaces direct webview.postMessage in server/) ─
 
   broadcast(message: Record<string, unknown>): void {
-    debugLogBroadcast(message);
-    this.emitter.emit('broadcast', message);
+    // Last redaction pass on agent messages (tool labels, team info, ...). Only
+    // those: layout and sprite payloads are large and carry no agent text.
+    const safe = REDACTED_BROADCAST.test(String(message.type)) ? redactDeep(message) : message;
+    debugLogBroadcast(safe);
+    this.emitter.emit('broadcast', safe);
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
