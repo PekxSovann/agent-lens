@@ -23,6 +23,12 @@ Features from the first Agent Lens prototype (Next.js, isometric SVG, Dec 2026) 
 - **Verdict guess.** PASS/FAIL guessed from a reviewer's last message (with negation handling), labelled "guessed".
 - **Stuck detection.** Running with no event for N seconds (default 120) → "maybe stuck".
 
+## From the owner, 2026-12-05
+
+- **Talk to the lead from the office (opt-in, `--allow-control`).** A chat box that sends a message to the lead as its next prompt (or at the end of its turn via a waiting Stop hook). Pictures: drag/drop or paste into the chat, saved locally (e.g. `<project>/.agent-office/uploads/`), and the message tells the lead the file path; Claude Code can read images from a path. Claude Code itself stays the main place to talk (pictures, links, everything as usual).
+- **Debate room.** Agents in a challenge loop (debate kit, review rounds) walk to the Debate room while they argue, so the owner can watch the debate before being asked for feedback.
+- **Scheduler room.** Shows which scheduled agents exist and when each triggers next (sources to verify: Claude Code desktop scheduled tasks, cloud routines, local cron/launchd); each scheduled run appears as a character when it starts.
+
 ## Later
 
 - **Browser desk.** Agents using a browser tool (Claude in Chrome, Playwright MCP) get a desk; show the pages they visited.
