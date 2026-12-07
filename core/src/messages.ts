@@ -236,6 +236,7 @@ export interface AgentBadge {
   parentToolId?: string;
   role: AgentRole;
   team?: OfficeTeam;
+  agentType?: string;
 }
 
 export type AgentRole =

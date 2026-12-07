@@ -29,6 +29,7 @@ import {
 import { chooseMood, MOOD_KEYS, type MoodKey, type MoodSetting } from './moods.js';
 import { newSeed } from './rng.js';
 import { parseSongCode } from './songCode.js';
+import { youtubePlaylist } from './youtubePlaylist.js';
 
 const CHANNELS = ['pu1', 'pu2', 'wav', 'noi'] as const;
 type Channel = (typeof CHANNELS)[number];
@@ -133,6 +134,7 @@ class OfficeRadio {
       this.stopClock();
       await ac.suspend();
     } else {
+      youtubePlaylist.stop(); // the office tunes and a playlist never play together
       await ac.resume();
       this.playing = true;
       if (this.nextTime < ac.currentTime) this.nextTime = ac.currentTime + 0.05;
@@ -161,6 +163,7 @@ class OfficeRadio {
     this.stored.hidden = hidden;
     this.save();
     if (hidden && this.playing) void this.toggle();
+    if (hidden) youtubePlaylist.stop(); // or it would start again by itself when shown
     this.refresh();
   }
 

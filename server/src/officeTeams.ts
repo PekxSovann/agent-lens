@@ -317,6 +317,8 @@ export class OfficeTeams {
       id: sub.id,
       parentToolId: sub.parentToolId,
       ...resolveTeamRole(config, { isMain: false, name: sub.agentType }),
+      // Free text from the hook: capped so a long name can't stretch the badges.
+      ...(sub.agentType ? { agentType: sub.agentType.slice(0, 32) } : {}),
     };
   }
 

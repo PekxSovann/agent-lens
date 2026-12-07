@@ -489,7 +489,8 @@ function App() {
   const boardOffice = getOfficeState();
   const boardBadge = (key: string) => {
     const b = boardOffice.badges.get(key);
-    return b && badgeText(b.role, b.team?.name);
+    // A team-less sub-agent shows its own type rather than a guessed role.
+    return b && (!b.team && b.agentType ? b.agentType : badgeText(b.role, b.team?.name));
   };
   const liveSubKeys = new Set(
     subagentCharacters.map((s) => badgeKey(s.parentAgentId, s.parentToolId)),

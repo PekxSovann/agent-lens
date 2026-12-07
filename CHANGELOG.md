@@ -12,6 +12,8 @@ Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pix
 - Board **Columns** sizes from its real left edge and keeps four columns, scrolling sideways when narrow.
 - Sub-agents work at a desk (their team's room, else the nearest free one in their lead's room; one seat always left free; no walk under reduced motion) instead of crowding behind their lead.
 - Recap card (bottom-left): per lead, each helper's role, task and current step; a line goes to that helper.
+- A sub-agent with no team shows its own type ("explorer") instead of a guessed role.
+- Office radio: play a YouTube Music playlist instead (radio settings; browser office only), in YouTube's visible, privacy-enhanced player; it and the office tunes never play together.
 - e2e: the standalone fixture matches the fork's URL line and starts with `--allow-control`.
 
 ### Phase 12: team kit, following the work

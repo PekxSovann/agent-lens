@@ -51,6 +51,13 @@ test('an agent with no team still shows its role on the neutral fill', () => {
   assert.equal(look.fill, BADGE_NO_TEAM_FILL);
 });
 
+test('a team-less sub-agent shows its own type; a teamed one keeps its role', () => {
+  const look = badgeLook(badge({ agentType: 'explorer' }));
+  assert.equal(look.role, 'EXPLORER');
+  assert.equal(look.label, 'explorer');
+  assert.equal(badgeLook(badge({ agentType: 'backend-dev', team: team('#0b2a5c') })).role, 'BUILD');
+});
+
 beforeAll(() => {
   const chair: LoadedAssetData['catalog'][number] = {
     id: 'TEST_CHAIR',

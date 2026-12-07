@@ -91,11 +91,27 @@ describe('OfficeTeams badges', () => {
       parentToolId: 'toolu_1',
       role: 'builder',
       team: config.teams[0],
+      agentType: 'backend-dev',
     });
     // Re-sent on connect, and dropped once the sub-agent is cleared.
     expect(teams.badges()).toHaveLength(2);
     store.broadcast({ type: 'subagentClear', id: 1, parentToolId: 'toolu_1' });
     expect(teams.badges()).toHaveLength(1);
+  });
+
+  it('a SubagentStart of a type outside the config carries its own type', () => {
+    addMainAgent();
+    store.broadcast({
+      type: 'subagentToolStart',
+      id: 1,
+      parentToolId: 'toolu_2',
+      toolId: 'hook-sub-explorer-1',
+      status: 'Subtask: explorer',
+      agentType: 'explorer',
+    });
+    const badge = badges().at(-1)!;
+    expect(badge).toMatchObject({ id: 1, parentToolId: 'toolu_2', agentType: 'explorer' });
+    expect(badge.team).toBeUndefined();
   });
 
   it('a teammate is matched by its name', () => {

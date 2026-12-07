@@ -22,6 +22,7 @@ import { RadioSettingsPanel } from './RadioSettingsPanel.js';
 import { keyLabel, songCode } from './songCode.js';
 import { useOfficeRadio } from './useOfficeRadio.js';
 import { VolumeControl } from './VolumeControl.js';
+import { playlistEmbedUrl, usePlaylist, youtubePlaylist } from './youtubePlaylist.js';
 
 /** Bar heights move in whole steps of this many px (pixel look). */
 const BAR_STEP_PX = 2;
@@ -142,6 +143,7 @@ const FRAME = {
  */
 export function MusicPlayer({ mobile }: { mobile: boolean }) {
   const radio = useOfficeRadio();
+  const playlist = usePlaylist();
   const [open, setOpen] = useState(false);
   // Phone only: whether the player is out (it starts tucked away each load).
   const [shown, setShown] = useState(false);
@@ -149,6 +151,8 @@ export function MusicPlayer({ mobile }: { mobile: boolean }) {
   useDismiss(open, rootRef, () => setOpen(false));
   const settle = useCallback((out: boolean) => {
     if (!out) setOpen(false);
+    // Tucked away, YouTube's player would play out of sight, which its terms don't allow.
+    if (!out) youtubePlaylist.stop();
     setShown(out);
   }, []);
   const tuckAway = useCallback(() => settle(false), [settle]);
@@ -183,6 +187,21 @@ export function MusicPlayer({ mobile }: { mobile: boolean }) {
       {open && (
         <div className="self-stretch pointer-events-auto">
           <RadioSettingsPanel mood={radio.mood} code={songCode(song)} />
+        </div>
+      )}
+
+      {playlist.on && playlist.id && (
+        // YouTube's own player, visible as its terms ask (at least 200×200).
+        <div className="pixel-panel p-4 pointer-events-auto self-end">
+          <iframe
+            src={playlistEmbedUrl(playlist.id)}
+            title="YouTube Music playlist"
+            width={240}
+            height={200}
+            allow="autoplay; encrypted-media"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="block border-0"
+          />
         </div>
       )}
 

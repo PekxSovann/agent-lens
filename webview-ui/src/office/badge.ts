@@ -29,13 +29,15 @@ export function badgeLook(badge: AgentBadge) {
     contrast(fill, BADGE_TEXT_DARK) >= contrast(fill, BADGE_TEXT_LIGHT)
       ? BADGE_TEXT_DARK
       : BADGE_TEXT_LIGHT;
-  const role = ROLE_BADGE_TEXT[badge.role] ?? badge.role.toUpperCase();
+  // A team-less sub-agent shows its own type rather than a guessed role.
+  const ownType = !badge.team && badge.agentType ? badge.agentType : undefined;
+  const role = ownType?.toUpperCase() ?? ROLE_BADGE_TEXT[badge.role] ?? badge.role.toUpperCase();
   return {
     role,
     teamName: badge.team?.name,
     fill,
     outline: BADGE_OUTLINE_COLOR,
     textColor,
-    label: badge.team ? `${badge.role}, ${badge.team.name} team` : badge.role,
+    label: badge.team ? `${badge.role}, ${badge.team.name} team` : (ownType ?? badge.role),
   };
 }
