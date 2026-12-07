@@ -41,10 +41,24 @@ function copyAssets() {
 function buildHooks() {
   const hooksDir = path.join(__dirname, 'server', 'src', 'providers', 'hook', 'claude', 'hooks');
   // The hook script, and the status line bridge (Settings → Usage Bars).
-  const entries = ['claude-hook.ts', 'claude-statusline.ts']
-    .map((name) => path.join(hooksDir, name))
-    .filter((entry) => fs.existsSync(entry));
-  if (entries.length === 0) return;
+  const cursorHooksDir = path.join(
+    __dirname,
+    'server',
+    'src',
+    'providers',
+    'hook',
+    'cursor',
+    'hooks',
+  );
+  // Named outputs: the two source folders still land side by side in dist/hooks.
+  const entries = Object.fromEntries(
+    [
+      ['claude-hook', path.join(hooksDir, 'claude-hook.ts')],
+      ['claude-statusline', path.join(hooksDir, 'claude-statusline.ts')],
+      ['cursor-hook', path.join(cursorHooksDir, 'cursor-hook.ts')],
+    ].filter(([, entry]) => fs.existsSync(entry)),
+  );
+  if (Object.keys(entries).length === 0) return;
   require('esbuild').buildSync({
     entryPoints: entries,
     bundle: true,

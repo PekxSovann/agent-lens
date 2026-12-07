@@ -104,6 +104,10 @@ A team is a specialty: a name, a colour, its members (subagent types from `.clau
 
 `version` must be `1`, `color` is `#rrggbb`, names are up to 40 characters. `roles` overrides the role guessed from an agent's name. Bad entries are skipped and listed in the Teams panel. Then paint an Area with the same label (`Backend`) in the **Layout** editor so the team sits together.
 
+## Cursor agents
+
+Cursor's agents (the editor's agent chat and the `agent` CLI) can show up too, watch only: **Settings → Cursor Agents** (shown when Cursor is installed and the office runs with control, e.g. `pixel-agents here`). It adds one hook to `~/.cursor/hooks.json`, next to yours, and keeps a backup of your file. The hook sends this office only the event, the conversation id, the project folder, the path of Cursor's transcript file (not its contents), the tool and its command, file path or sub-agent task: never your email, prompts, replies, file contents or error output. It never blocks or answers Cursor. A Cursor chat appears as an agent named "Cursor" in its project's office, with its steps and sub-agents; you can't message it from the office. Untick to remove the hook.
+
 ## Following the work
 
 The **Board** (below the zoom buttons) lists every agent in Needs you / Working / Done / Ended. A working agent that has sent nothing for 2 minutes gets "Quiet for N min, maybe stuck" (a long test run is quiet too, hence "maybe"). Tick **Follow the work** on the board and the camera moves to whoever starts a task, staying at least 8 s on each; panning the office turns it off. Tick **Columns** (desktop) to see the four lists side by side as a kanban board; each browser remembers it.

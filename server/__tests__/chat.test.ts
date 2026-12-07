@@ -293,6 +293,8 @@ describe('Chat: Stop-hook delivery (external lead)', () => {
     expect(fail({ agentId: 9, text: 'x' }).reason).toBe('That agent is gone.');
     store.set(2, agent({ id: 2, sessionId: 'tm', leadAgentId: 1 }));
     expect(fail({ agentId: 2, text: 'x' }).reason).toBe('Only a lead can be messaged.');
+    store.set(3, agent({ id: 3, sessionId: 'cursor-chat', hooksOnly: true }));
+    expect(fail({ agentId: 3, text: 'x' }).reason).toMatch(/only watched/);
     store.set(3, agent({ id: 3, sessionId: 'no-cwd' }));
     expect(fail({ agentId: 3, text: 'x', images: [b64(PNG)] }).reason).toMatch(/project folder/);
     expect(fs.existsSync(path.join(project, '.agent-office'))).toBe(false);

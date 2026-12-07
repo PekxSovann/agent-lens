@@ -62,6 +62,8 @@ export interface BoardRow {
   toolError?: ToolErrorMark;
   /** The character is in the office, so a click can select it. */
   selectable: boolean;
+  /** Watched only: the office can't message it. */
+  watchOnly?: boolean;
   label: string;
   /** Role badge text + team name, as on the character's badge. */
   badge?: string;
@@ -89,6 +91,8 @@ export type BoardVerdict = Pick<ReviewStamp, 'verdict' | 'evidence' | 'reviewer'
 
 export interface BoardLiveAgent {
   id: number;
+  /** Watched from hooks only (a Cursor agent): no message box. */
+  watchOnly?: boolean;
   label: string;
   badge?: string;
   tools?: ToolActivity[];
@@ -199,6 +203,7 @@ export function buildBoard(
       child: false,
       selectable: true,
       label: a.label,
+      ...(a.watchOnly ? { watchOnly: true } : {}),
       badge: a.badge,
       detail,
       endedAt: endedEntry?.endedAt,

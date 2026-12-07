@@ -507,6 +507,7 @@ function App() {
         toolError: toolErrors[badgeKey(id)],
         id,
         label: agentLabel(id, ch?.agentName, ch?.directoryName),
+        watchOnly: ch?.watchOnly,
         badge: boardBadge(badgeKey(id)),
         tools: agentTools[id],
         status: agentStatuses[id],
@@ -567,7 +568,7 @@ function App() {
     chatAllowed && focusedAgentId !== null
       ? Object.values(boardSections)
           .flat()
-          .find((r) => !r.child && r.id === focusedAgentId && r.bucket !== 'ended')
+          .find((r) => !r.child && !r.watchOnly && r.id === focusedAgentId && r.bucket !== 'ended')
       : undefined;
 
   // A board row selects its character; an agent's row does what its card does
@@ -1271,6 +1272,19 @@ function App() {
             });
           }
         }}
+        cursorHooks={
+          controlAllowed && 'cursor' in hooksInstalled
+            ? {
+                installed: hooksInstalled['cursor'] === true,
+                onToggle: () =>
+                  transport.send({
+                    type: 'setHooksEnabled',
+                    providerId: 'cursor',
+                    enabled: hooksInstalled['cursor'] !== true,
+                  }),
+              }
+            : undefined
+        }
         showAreas={showAreas}
         onToggleShowAreas={onToggleShowAreas}
         showAreasAvailable={areasAvailable}

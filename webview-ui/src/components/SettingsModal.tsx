@@ -32,6 +32,8 @@ interface SettingsModalProps {
    *  ~/.claude/settings.json. */
   hooksInstalled: boolean;
   onToggleHooksEnabled: () => void;
+  /** Cursor agents (the Cursor hook in ~/.cursor/hooks.json): absent when the server has no Cursor row. */
+  cursorHooks?: { installed: boolean; onToggle: () => void };
   /** Whether the areas overlay is rendered outside of the Areas edit tool. */
   showAreas: boolean;
   onToggleShowAreas: () => void;
@@ -67,6 +69,7 @@ export function SettingsModal({
   onToggleWatchAllSessions,
   hooksInstalled,
   onToggleHooksEnabled,
+  cursorHooks,
   showAreas,
   onToggleShowAreas,
   showAreasAvailable,
@@ -237,6 +240,14 @@ export function SettingsModal({
           checked={hooksInstalled}
           onChange={onToggleHooksEnabled}
         />
+        {cursorHooks && (
+          <Checkbox
+            label="Cursor Agents"
+            title="Show Cursor's agents too: adds one watch-only hook to ~/.cursor/hooks.json, next to yours (only the event, project folder, tool and its command, path or task title are sent; never your email, prompts or file contents). Off removes it."
+            checked={cursorHooks.installed}
+            onChange={cursorHooks.onToggle}
+          />
+        )}
         {usageBridge && (
           <>
             <Checkbox

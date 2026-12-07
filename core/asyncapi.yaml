@@ -306,6 +306,16 @@ components:
           description: Map of agent ID (string) to external flag.
           additionalProperties:
             type: boolean
+        agentNames:
+          type: object
+          description: Map of agent ID (string) to the name the server gives a non-teammate agent (a Cursor agent's "Cursor"), as agentCreated's teammateName.
+          additionalProperties:
+            type: string
+        watchOnlyAgents:
+          type: object
+          description: Map of agent ID (string) to true for agents watched from hooks only (agentCreated's hooksOnly), which the office can't message.
+          additionalProperties:
+            type: boolean
 
     AgentStatus:
       description: Active vs waiting state for an agent (drives character animation).

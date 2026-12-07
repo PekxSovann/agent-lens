@@ -67,8 +67,8 @@ import { hooksConsentRequest } from '../../server/src/providers/hook/consentGate
 import {
   claudeProvider,
   copyHookScript,
-  hookProviderById,
-  hookProviders,
+  hookProviderById as anyHookProviderById,
+  hookProviders as allHookProviders,
 } from '../../server/src/providers/index.js';
 import { recentCharactersMessage, recordCharacterUse } from '../../server/src/recentCharacters.js';
 import { PixelAgentsServer } from '../../server/src/server.js';
@@ -97,6 +97,12 @@ import {
 } from './constants.js';
 import { workspaceDirectories } from './hostDirectories.js';
 import { VscodeTerminalAdapter } from './vscodeTerminalAdapter.js';
+
+// Cursor agents are a standalone-office feature (CursorSessions lives in the CLI): this panel
+// neither offers their install nor resolves their id.
+const hookProviders = allHookProviders.filter((p) => p.id === claudeProvider.id);
+const hookProviderById = (id: unknown) =>
+  hookProviders.find((p) => p.id === anyHookProviderById(id)?.id);
 
 /** Cap on the pending-broadcast queue. If we exceed this, something has gone
  *  wrong (webviewReady never arriving) — log and drop the oldest. */

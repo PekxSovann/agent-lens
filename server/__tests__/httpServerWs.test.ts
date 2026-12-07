@@ -345,6 +345,8 @@ describe('/ws privileged-message gate', () => {
     const config = await server.start({
       embedded: false,
       publicView: true,
+      // Installing hooks writes the user's settings: an office with control on.
+      allowControl: true,
       allowedHosts,
       store: new AgentStateStore(),
       // The real cli.ts side effect, minus the actual install: an enable

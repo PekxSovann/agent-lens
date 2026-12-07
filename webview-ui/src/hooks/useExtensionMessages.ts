@@ -350,6 +350,16 @@ export function useExtensionMessages(
   useEffect(() => {
     // Buffer agents from existingAgents until layout is loaded
     let pendingAgents: PendingAgent[] = [];
+    // Names and watch-only flags from the last snapshot, applied once each character exists.
+    let serverInfo: Record<number, { name?: string; watchOnly?: boolean }> = {};
+    const applyServerInfo = () => {
+      for (const [id, info] of Object.entries(serverInfo)) {
+        const ch = getOfficeState().characters.get(Number(id));
+        if (!ch) continue;
+        if (info.name) ch.agentName = info.name;
+        if (info.watchOnly) ch.watchOnly = true;
+      }
+    };
 
     // Accumulate distinct directoryNames seen across agents (never removed during the
     // session): the source for the Areas Directory-mapping dropdown, so a Directory stays
@@ -519,6 +529,7 @@ export function useExtensionMessages(
         // Add buffered agents now that layout (and seats) are correct
         for (const p of pendingAgents) restoreAgent(os, p);
         pendingAgents = [];
+        applyServerInfo();
         layoutReadyRef.current = true;
         setLayoutReady(true);
         if (msg.wasReset) {
@@ -574,6 +585,10 @@ export function useExtensionMessages(
           const seatId = msg.seatId as string | undefined;
           os.addAgent(id, palette, repeat, seatId, undefined, directoryName);
           noteDirectoryName(directoryName);
+          // A name the server gives a non-teammate (a Cursor agent: "Cursor") labels it.
+          const named = os.characters.get(id);
+          if (named && teammateName) named.agentName = teammateName;
+          if (named && msg.hooksOnly === true) named.watchOnly = true;
           if (isHeadlessAgent(msg.isExternal as boolean | undefined)) {
             os.setHeadless(id, true);
           }
@@ -643,6 +658,13 @@ export function useExtensionMessages(
         const meta = (msg.agentMeta || {}) as Record<number, ExistingAgentMeta>;
         const directoryNames = (msg.directoryNames || {}) as Record<number, string>;
         const externalAgents = (msg.externalAgents || {}) as Record<number, boolean>;
+        const agentNames = (msg.agentNames || {}) as Record<number, string>;
+        const watchOnly = (msg.watchOnlyAgents || {}) as Record<number, boolean>;
+        serverInfo = {};
+        for (const id of incoming) {
+          if (agentNames[id] || watchOnly[id])
+            serverInfo[id] = { name: agentNames[id], watchOnly: watchOnly[id] };
+        }
         const headlessAgents: Record<number, boolean> = {};
         for (const id of incoming) {
           noteDirectoryName(directoryNames[id]);
@@ -665,6 +687,7 @@ export function useExtensionMessages(
         ) {
           saveAgentSeats(os);
         }
+        applyServerInfo();
         setAgents((prev) => {
           const ids = new Set(prev);
           const merged = [...prev];

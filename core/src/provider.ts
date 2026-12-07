@@ -157,6 +157,9 @@ export interface HookProvider {
     event: AgentEvent;
   } | null;
 
+  /** Whether the tool is on this machine (asked about only then). Absent = always. */
+  isPresent?(): boolean;
+
   /** Install hook scripts that POST to our server. */
   installHooks(serverUrl: string, authToken: string): Promise<void>;
   /** Remove installed hook scripts. */

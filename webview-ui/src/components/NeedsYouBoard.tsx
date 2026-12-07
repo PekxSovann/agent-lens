@@ -344,7 +344,7 @@ export function NeedsYouBoard({
                                   onAction={onAction}
                                 />
                               ))}
-                          {onChatSend && !row.child && row.bucket !== 'ended' && (
+                          {onChatSend && !row.child && !row.watchOnly && row.bucket !== 'ended' && (
                             <ChatToggle
                               agentId={row.id}
                               who={row.label}

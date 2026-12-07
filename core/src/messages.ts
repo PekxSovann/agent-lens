@@ -144,6 +144,8 @@ export interface ExistingAgents {
   agentMeta: Record<string, AgentSeatMeta>;
   directoryNames: Record<string, string>;
   externalAgents: Record<string, boolean>;
+  agentNames?: Record<string, string>;
+  watchOnlyAgents?: Record<string, boolean>;
 }
 
 export interface AgentSeatMeta {

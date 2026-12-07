@@ -36,6 +36,7 @@ Features from the first Agent Lens prototype (Next.js, isometric SVG, Dec 2026) 
 ## Later
 
 - **Browser desk.** Agents using a browser tool (Claude in Chrome, Playwright MCP) get a desk; show the pages they visited.
+- ✅ Built (2026-12-07, watch only). **Cursor agents** in the office via Cursor's hooks. Next: answer Cursor's approval prompts from the board; launch `agent` from the + button.
 - **Remote and scheduled agents' office.** Scheduled local runs report like any session; cloud sessions can't reach 127.0.0.1, needs another path (e.g. the owner's tailnet) — verify first.
 - **3D office view** fed by the same state.
 

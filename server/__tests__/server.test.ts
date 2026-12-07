@@ -117,6 +117,22 @@ describe('PixelAgentsServer', () => {
     expect(res.status).toBe(200);
   });
 
+  it("refuses unknown providers and drops Cursor sessions arriving through Claude's hook", async () => {
+    const config = await server.start();
+    const received: string[] = [];
+    server.onHookEvent((providerId: string) => received.push(providerId));
+    const body = JSON.stringify({ session_id: 's', hook_event_name: 'preToolUse' });
+    expect((await postHook(config.port, config.token, body, 'nope')).status).toBe(404);
+    const viaClaude = JSON.stringify({
+      session_id: 's',
+      hook_event_name: 'preToolUse',
+      cursor_version: '2026.12.04',
+    });
+    expect((await postHook(config.port, config.token, viaClaude, 'claude')).status).toBe(200);
+    expect((await postHook(config.port, config.token, body, 'cursor')).status).toBe(200);
+    expect(received).toEqual(['cursor']);
+  });
+
   // 5. Hook callback fires on valid event
   it('hook callback fires on valid event', async () => {
     const config = await server.start();

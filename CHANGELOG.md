@@ -4,6 +4,12 @@
 
 Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pixel-agents` command and `~/.pixel-agents` keep upstream's names.
 
+### Cursor agents (watch only)
+
+- Settings → **Cursor Agents**: a watch-only hook in `~/.cursor/hooks.json` (next to the owner's, backup kept, unknown shapes refused) shows Cursor chats and `agent` runs as "Cursor" agents with their steps and sub-agents. Allowlisted fields only (no email, prompts, replies, file contents or error output); it never blocks Cursor. Not in the VS Code panel.
+- Cursor's CLI also runs Claude Code's hooks: those copies are dropped, so nothing is counted twice and no answer path reaches Cursor.
+- Hook installs, consent answers and the Usage Bars toggle now need `--allow-control` (they write the user's settings files). Unknown provider ids are refused on the hook route.
+
 ### Real-run fixes and one office per project
 
 - `pixel-agents here`: this folder's own office, control on, opened in the browser. `--project <dir>` (one office per project: its sessions only, its own saved agents, Watch All Sessions off, other Directories hidden and refused) and `--open`.

@@ -337,6 +337,7 @@ export class Chat {
     const agent = this.store.get(agentId);
     if (!agent) return fail('That agent is gone.');
     if (agent.leadAgentId !== undefined) return fail('Only a lead can be messaged.');
+    if (agent.hooksOnly) return fail('This agent is only watched here: message it in its own app.');
     if (tooLong) return fail(`At most ${CHAT_MAX_CHARS} characters.`);
     if ('error' in decoded) return fail(decoded.error);
     if (!text.trim() && count === 0) return fail('The message is empty.');

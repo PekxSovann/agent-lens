@@ -219,6 +219,10 @@ function registerHookRoute(
     async (request, reply) => {
       const { providerId } = request.params;
       const event = request.body;
+      // Only providers we ship; an unknown id never reaches a provider's code paths.
+      if (!hookProviderById(providerId)) return reply.code(404).send('unknown provider');
+      // Cursor's CLI also runs Claude's hooks: its events come (once, allowlisted) on /cursor.
+      if (providerId === 'claude' && event.cursor_version !== undefined) return reply.send('ok');
 
       if (event.session_id && event.hook_event_name) {
         if (providerId === 'claude') chat?.noteHook(event);

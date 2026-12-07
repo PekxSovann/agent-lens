@@ -252,6 +252,8 @@ export interface Character extends Blinker {
   teamName?: string;
   /** Role name within the team (null for lead) */
   agentName?: string;
+  /** Watched from hooks only (a Cursor agent): the office can't message or launch it. */
+  watchOnly?: boolean;
   /** Whether this agent is the team lead */
   isTeamLead?: boolean;
   /** ID of the lead agent (set on teammates) */

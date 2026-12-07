@@ -211,6 +211,13 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
+  // Cursor's CLI also runs Claude's hooks: its sessions report through cursor-hook.js
+  // (allowlisted, watch only), never here, where a reply could reach them.
+  if (data.cursor_version !== undefined) {
+    hookDebug('exit reason=cursor-session');
+    process.exit(0);
+  }
+
   const eventName = (data.hook_event_name as string | undefined) ?? '?';
   const sid = (data.session_id as string | undefined)?.slice(0, 8) ?? '?';
 

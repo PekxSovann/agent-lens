@@ -172,9 +172,8 @@ const ALLOWED_WITHOUT_CONTROL: ReadonlySet<string> = new Set([
   'setShowTokens',
   'setShowHostDirectories',
   'setHooksInfoShown',
-  'setHooksEnabled',
-  'hooksConsentResponse',
-  'setUsageBridgeEnabled',
+  // Not setHooksEnabled, hooksConsentResponse or setUsageBridgeEnabled: they write the
+  // user's ~/.claude/settings.json or ~/.cursor/hooks.json, so they need --allow-control.
   // Teams panel: reads .claude/agents names and writes agentoffice.config.json, only in a
   // known Directory. Setup, not agent control; tokenless clients are refused above it all.
   'requestTeamSetup',
@@ -797,7 +796,14 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // provider checks are async, so these land as follow-ups right after the
   // synchronous handshake; the webview's default (not installed) is the safe
   // assumption until each arrives. One status + at most one ask PER PROVIDER.
-  for (const provider of hookProviders) {
+  for (const [index, provider] of hookProviders.entries()) {
+    // The intro shows one ask at a time: a later provider asks only once every earlier one
+    // was answered, and only when its tool is on this machine (isPresent).
+    // A tool not on this machine gets no row at all (no Settings checkbox).
+    if (provider.isPresent?.() === false) continue;
+    const mayAsk = hookProviders
+      .slice(0, index)
+      .every((p) => getHooksConsent(p.id) !== 'unanswered');
     // One provider's unreadable settings file must degrade to
     // installed=false (matching the executor's fail-closed read: no choice
     // ever uninstalls on a guess) rather than surface as an unhandled
@@ -820,11 +826,12 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
             installed,
             hooksEnabled: getHooksEnabled(provider.id),
             consentAnswered: getHooksConsent(provider.id) !== 'unanswered',
-            privileged: ctx.privileged === true,
+            // Answering installs hooks: only an office that may (--allow-control) asks.
+            privileged: ctx.privileged === true && ctx.allowControl === true,
           },
           provider,
         );
-        if (request) send({ ...request }); // spread: WsSend takes an index-signature shape
+        if (request && mayAsk) send({ ...request }); // spread: WsSend takes an index-signature shape
       });
   }
 
@@ -868,6 +875,8 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   const agentIds: number[] = [];
   const directoryNames: Record<number, string> = {};
   const externalAgents: Record<number, boolean> = {};
+  const agentNames: Record<number, string> = {};
+  const watchOnlyAgents: Record<number, boolean> = {};
   const persistedSeats = adapter?.loadSeats() ?? {};
   const agentMeta: Record<number, { palette?: number; repeat?: number; seatId?: string }> = {};
   for (const [id, agent] of store) {
@@ -877,6 +886,10 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     }
     if (agent.isExternal) {
       externalAgents[id] = true;
+    }
+    if (agent.hooksOnly) {
+      watchOnlyAgents[id] = true;
+      if (agent.agentName) agentNames[id] = agent.agentName;
     }
     const persisted = persistedSeats[String(id)];
     agentMeta[id] = {
@@ -896,6 +909,8 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     agentMeta,
     directoryNames,
     externalAgents,
+    agentNames,
+    watchOnlyAgents,
   });
 
   // 7. Layout last (see step 3): flushes the webview's buffered existingAgents
@@ -1001,6 +1016,9 @@ function refuseReadOnly(
     case 'setBypassPermissions':
     case 'setShowHostDirectories':
       send(settingsSnapshot(ctx.store.getAdapter(), ctx.runtime));
+      return;
+    case 'setUsageBridgeEnabled':
+      if (ctx.privileged) for (const message of usageSnapshotMessages()) send({ ...message });
       return;
     case 'addExternalAssetDirectory':
     case 'removeExternalAssetDirectory':

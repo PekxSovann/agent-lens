@@ -174,6 +174,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     it('setHooksEnabled reports the actual outcome after the side effect settles', async () => {
       let sideEffectRan = false;
       ctx.privileged = true;
+      ctx.allowControl = true;
       ctx.onSetHooksEnabled = async () => {
         sideEffectRan = true;
       };
@@ -215,6 +216,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     it('does not persist hooks-off when the uninstall failed', async () => {
       seedInstalledHooks();
       ctx.privileged = true;
+      ctx.allowControl = true;
       ctx.onSetHooksEnabled = () => {
         /* the uninstall failed: settings.json still carries our entries */
       };
@@ -241,6 +243,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     it('does not persist hooks-on when the install failed', async () => {
       setHooksEnabled('claude', false);
       ctx.privileged = true;
+      ctx.allowControl = true;
       ctx.onSetHooksEnabled = () => {
         /* the install failed: settings.json stays empty */
       };
@@ -258,6 +261,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     // The happy path still persists, or the toggle would do nothing at all.
     it('persists the preference when the outcome matches the request', async () => {
       ctx.privileged = true;
+      ctx.allowControl = true;
       ctx.onSetHooksEnabled = () => seedInstalledHooks();
 
       handleClientMessage(

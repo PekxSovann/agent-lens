@@ -39,17 +39,21 @@ import {
   TERMINAL_DISABLED_BY_FLAG_REASON,
   WILDCARD_HOSTNAMES,
 } from './constants.js';
+import { CursorSessions } from './cursorSessions.js';
 import { Debates } from './debates.js';
 import { setProjectScope } from './directories.js';
 import { EndedAgents } from './endedAgents.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { OfficeTeams } from './officeTeams.js';
+import { copyBundledScript } from './providers/hook/claude/bundledScripts.js';
 import { hooksLackReplies } from './providers/hook/claude/claudeHookInstaller.js';
 import { CONSENT_FACT_REPLIES } from './providers/hook/claude/consentCopy.js';
+import { CURSOR_HOOK_SCRIPT_NAME } from './providers/hook/cursor/cursorHooksFile.js';
 import {
   claudeProvider,
   copyHookScript,
+  cursorProvider,
   hookProviderById,
   hookProviders,
 } from './providers/index.js';
@@ -432,6 +436,8 @@ async function main(): Promise<void> {
   try {
     // Create runtime first (before server.start, so we can pass it in)
     const runtime = new AgentRuntime(store, claudeProvider);
+    // Cursor agents: hooks only, this office's folder (or every folder with Watch All Sessions).
+    const cursorSessions = new CursorSessions(store, runtime, process.cwd());
     // Before any agent appears (reattach below) or socket connects: badges precede agentCreated.
     const officeTeams = new OfficeTeams(store, () => [hostDirectory()], claudeProvider);
     const endedAgents = new EndedAgents(store);
@@ -456,6 +462,7 @@ async function main(): Promise<void> {
 
     // Wire hook events: HTTP POST -> runtime -> hookEventHandler -> agents
     server.onHookEvent((providerId, event) => {
+      if (providerId === cursorProvider.id) return cursorSessions.handle(event);
       // First: a scheduled run's agent is tagged before the event creates it.
       schedules.noteHookEvent(event);
       runtime.handleHookEvent(providerId, event);
@@ -479,6 +486,13 @@ async function main(): Promise<void> {
           provider.id === claudeProvider.id &&
           !copyHookScriptOrReport(packageRoot, ' (user toggle)')
         ) {
+          return;
+        }
+        if (
+          provider.id === cursorProvider.id &&
+          !copyBundledScript(packageRoot, CURSOR_HOOK_SCRIPT_NAME)
+        ) {
+          console.error(`${LOG} Cursor hook script missing: run npm run build.`);
           return;
         }
         try {
@@ -591,6 +605,20 @@ async function main(): Promise<void> {
     runtime.watchAllSessions.current =
       !runtime.projectOnly && adapter.getSetting('pixel-agents.watchAllSessions', false);
 
+    // Cursor: refresh our script and entries when the owner already said yes.
+    if (
+      getHooksConsent(cursorProvider.id) === 'granted' &&
+      getHooksEnabled(cursorProvider.id) &&
+      copyBundledScript(packageRoot, CURSOR_HOOK_SCRIPT_NAME)
+    ) {
+      try {
+        await cursorProvider.installHooks('', '');
+        console.log(`${LOG} Cursor hooks installed`);
+      } catch (err) {
+        console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
     // Install hooks on startup if the persisted setting says so — gated on the
     // one-time consent to modify ~/.claude/settings.json.
     if (runtime.hooksEnabled.current) {
@@ -609,7 +637,9 @@ async function main(): Promise<void> {
       }
       if (!consent) {
         console.log(
-          `${LOG} Hooks not installed: modifying ~/.claude/settings.json needs one-time approval — open the URL below to review and approve it.`,
+          args.allowControl
+            ? `${LOG} Hooks not installed: modifying ~/.claude/settings.json needs one-time approval — open the URL below to review and approve it.`
+            : `${LOG} Hooks not installed: approving them writes ~/.claude/settings.json, so it needs control. Run pixel-agents here (or add --allow-control) once to approve.`,
         );
       } else if (copyHookScriptOrReport(packageRoot)) {
         try {
@@ -668,6 +698,7 @@ async function main(): Promise<void> {
       await ptyManager.shutdown();
       characterProfilesWatcher.dispose();
       officeTeams.dispose();
+      cursorSessions.dispose();
       endedAgents.dispose();
       setChallengeListener(null);
       challenges.dispose();
