@@ -24,6 +24,37 @@ const ASSET_RELOAD_TIMEOUT_MS = 15_000;
 const CONNECTION_STATE_TIMEOUT_MS = 15_000;
 
 test.describe('Standalone / UI', () => {
+  test('board Columns lays the four lists side by side inside the office, remembered on reload @area:standalone', async ({
+    page,
+  }) => {
+    const board = page.getByTestId('needs-you-board');
+    await page.getByRole('button', { name: 'Board', exact: true }).click();
+    await page.getByTestId('board-columns-toggle').check();
+    const sections = page.getByTestId('board-sections');
+    await expect(sections).toHaveAttribute('data-layout', 'columns');
+
+    const expectSideBySideInsideOffice = async () => {
+      const tops = await Promise.all(
+        ['needsYou', 'working', 'done', 'ended'].map(
+          async (b) => (await page.getByTestId(`board-section-${b}`).boundingBox())?.y,
+        ),
+      );
+      expect(new Set(tops).size).toBe(1);
+      const panel = await board.boundingBox();
+      const viewport = page.viewportSize();
+      expect(panel && viewport && panel.x + panel.width <= viewport.width).toBe(true);
+    };
+    await expectSideBySideInsideOffice();
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Board', exact: true }).click();
+    await expect(sections).toHaveAttribute('data-layout', 'columns');
+
+    // A narrow office keeps four columns (scrolling sideways) and the panel inside it.
+    await page.setViewportSize({ width: 800, height: 600 });
+    await expectSideBySideInsideOffice();
+  });
+
   test('closeAgent despawns the character @area:standalone', async ({ page, standalone }) => {
     await setSettings(page, {
       alwaysShowLabels: true,

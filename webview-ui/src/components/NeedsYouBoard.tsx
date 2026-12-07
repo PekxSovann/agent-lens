@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { ChatMessage, ReplyPending, ScheduleList } from '../../../core/src/messages.js';
-import { BOARD_COLUMNS_KEY, STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
+import {
+  BOARD_COLUMNS_KEY,
+  BOARD_COLUMNS_MAX_WIDTH_PX,
+  STAMP_FAIL_FILL,
+  STAMP_PASS_FILL,
+  STAMP_TEXT,
+} from '../constants.js';
 import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
 import {
   BOARD_SECTIONS,
@@ -94,6 +100,9 @@ export function NeedsYouBoard({
   const [columnsPref, setColumnsPref] = useState(storedColumns);
   // Kanban columns need the width: the phone keeps the list.
   const columns = columnsPref && !mobile;
+  // Columns: the panel's left edge inside the office (the toolbar column widens with the
+  // "needs you" sign), so its width ends inside the office, never under its clipped edge.
+  const [panelInset, setPanelInset] = useState(0);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
 
@@ -133,6 +142,15 @@ export function NeedsYouBoard({
     Object.values(sections)
       .flat()
       .find((r) => !r.child && r.id === id && r.bucket !== 'ended' && r.selectable);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !columns || !panel) return;
+    const office = panel.parentElement?.closest('.\\@container');
+    if (office) {
+      setPanelInset(panel.getBoundingClientRect().left - office.getBoundingClientRect().left);
+    }
+  }, [open, columns, n, c]);
 
   const close = () => {
     onOpenChange(false);
@@ -189,9 +207,16 @@ export function NeedsYouBoard({
             mobile
               ? 'left-0 top-full mt-8 w-[calc(100vw-16px)]'
               : columns
-                ? 'left-full top-0 ml-8 w-[min(1040px,calc(100cqw-160px))]'
+                ? 'left-full top-0 ml-8'
                 : 'left-full top-0 ml-8 w-320'
           }`}
+          style={
+            columns
+              ? {
+                  width: `min(${BOARD_COLUMNS_MAX_WIDTH_PX}px, calc(100cqw - ${panelInset + 8}px))`,
+                }
+              : undefined
+          }
           onKeyDown={onEscape}
         >
           {debates.map((debate) => (
@@ -265,7 +290,7 @@ export function NeedsYouBoard({
           <div
             className={
               columns
-                ? 'grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-8 items-start'
+                ? 'grid grid-cols-[repeat(4,minmax(200px,1fr))] gap-8 items-start overflow-x-auto'
                 : 'flex flex-col gap-8'
             }
             data-testid="board-sections"
