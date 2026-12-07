@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { ROSTER_ARROW_WIDTH_PX, ROSTER_HOVER_CLOSE_DELAY_MS } from '../constants.js';
 import type { Directory } from '../hooks/useExtensionMessages.js';
 import { useHoverPin } from '../hooks/useHoverPin.js';
@@ -10,6 +12,8 @@ import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
 
 interface BottomToolbarProps {
+  /** Drawn above the toolbar and its roster, in the same stack (the lead chat). */
+  above?: ReactNode;
   isEditMode: boolean;
   onToggleEditMode: () => void;
   isSettingsOpen: boolean;
@@ -42,6 +46,7 @@ const ROW_HEIGHT = 'h-52';
 const LAUNCH_SQUARE = 'size-52 flex items-center justify-center border-2 rounded-none select-none';
 
 export function BottomToolbar({
+  above,
   isEditMode,
   onToggleEditMode,
   isSettingsOpen,
@@ -110,6 +115,14 @@ export function BottomToolbar({
     // office so the roster above the toolbar can use its width; it passes
     // presses through everywhere but its panels.
     <div className="absolute left-10 right-10 bottom-10 z-20 flex flex-col items-start gap-4 pointer-events-none">
+      {above && (
+        <div
+          className="pointer-events-auto w-[360px] max-w-full bg-bg-dark border-2 border-border py-2"
+          data-testid="selected-lead-chat"
+        >
+          {above}
+        </div>
+      )}
       {rosterPanel.mounted && (
         <div
           ref={menus.rosterRef}

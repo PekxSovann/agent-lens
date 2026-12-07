@@ -696,6 +696,19 @@ function App() {
   // flexing left half of the split view (the terminal panel docks beside it);
   // mobile mounts it as the first page of the sliding track. containerRef
   // (ToolOverlay geometry) rides along either way.
+  // Message the selected lead (--allow-control): the phone floats it bottom-left; the desktop
+  // stacks it above the toolbar (and its roster), never over the layout editor.
+  const leadChat =
+    selectedLeadRow && !isBoardOpen && !editor.isEditMode ? (
+      <ChatToggle
+        key={selectedLeadRow.id}
+        agentId={selectedLeadRow.id}
+        who={selectedLeadRow.label}
+        messages={chatMessages.filter((m) => m.agentId === selectedLeadRow.id)}
+        onSend={handleChatSend}
+      />
+    ) : null;
+
   const officeRegion = (
     <div
       ref={containerRef}
@@ -790,18 +803,12 @@ function App() {
             />
           )}
 
-          {selectedLeadRow && !isBoardOpen && (
+          {isMobile && leadChat && (
             <div
               className="absolute bottom-8 left-8 z-20 w-[360px] max-w-[calc(100%-16px)] bg-bg-dark border-2 border-border py-2"
               data-testid="selected-lead-chat"
             >
-              <ChatToggle
-                key={selectedLeadRow.id}
-                agentId={selectedLeadRow.id}
-                who={selectedLeadRow.label}
-                messages={chatMessages.filter((m) => m.agentId === selectedLeadRow.id)}
-                onSend={handleChatSend}
-              />
+              {leadChat}
             </div>
           )}
 
@@ -950,6 +957,7 @@ function App() {
           setting would be refused by the server anyway. */}
       {!isMobile && !officeReadOnly && (
         <BottomToolbar
+          above={leadChat}
           isEditMode={editor.isEditMode}
           onToggleEditMode={editor.handleToggleEditMode}
           isSettingsOpen={isSettingsOpen}

@@ -933,6 +933,19 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
     fs.rmSync(tempHome, { recursive: true, force: true });
   });
 
+  it('a --project office keeps Watch All Sessions off and says so', () => {
+    runtime.projectOnly = true;
+    dispatch({ type: 'setWatchAllSessions', enabled: true }, ctx({ runtime }));
+    expect(runtime.watchAllSessions.current).toBe(false);
+    const echo = sent.find((m) => (m as { type?: string }).type === 'settingsLoaded') as
+      { watchAllSessions?: boolean } | undefined;
+    expect(echo?.watchAllSessions).toBe(false);
+
+    runtime.projectOnly = false;
+    dispatch({ type: 'setWatchAllSessions', enabled: true }, ctx({ runtime }));
+    expect(runtime.watchAllSessions.current).toBe(true);
+  });
+
   // ── webviewReady: availability ───────────────────────────────
 
   it('webviewReady announces terminal availability after capabilities, before existingAgents', () => {

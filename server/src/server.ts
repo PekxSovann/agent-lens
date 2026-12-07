@@ -95,6 +95,8 @@ export class PixelAgentsServer {
     allowControl?: boolean;
     /** Standalone --public-view (see HttpServerOptions.publicView). */
     publicView?: boolean;
+    /** Standalone --project: offices for different projects are different servers. */
+    project?: string;
   }): Promise<ServerConfig> {
     const embedded = options?.embedded ?? true;
     const wantsSpa = !embedded;
@@ -107,6 +109,7 @@ export class PixelAgentsServer {
           allowedHosts: normalizedAllowedHosts(options?.allowedHosts ?? []),
           allowControl: options?.allowControl ?? false,
           publicView: options?.publicView ?? false,
+          ...(options?.project ? { project: options.project } : {}),
         };
 
     // Capability-based reuse: an embedded (VS Code) caller only reuses another

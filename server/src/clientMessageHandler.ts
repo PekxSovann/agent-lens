@@ -477,8 +477,11 @@ export function handleClientMessage(
 
     case 'setWatchAllSessions': {
       const enabled = msg.enabled as boolean;
-      adapter?.setSetting(KEY_WATCH_ALL_SESSIONS, enabled);
-      if (runtime) runtime.watchAllSessions.current = enabled;
+      // A --project office never changes the shared setting other offices start from.
+      if (!runtime?.projectOnly) adapter?.setSetting(KEY_WATCH_ALL_SESSIONS, enabled);
+      if (runtime) runtime.watchAllSessions.current = enabled && !runtime.projectOnly;
+      // A --project office shows its pinned value back instead of a toggle that does nothing.
+      if (runtime?.projectOnly) send(settingsSnapshot(adapter, runtime));
       break;
     }
 
@@ -781,7 +784,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
 
   // 4. Settings (from adapter, with sensible defaults when adapter is absent)
   const cfg = readConfig();
-  const settings = settingsSnapshot(adapter);
+  const settings = settingsSnapshot(adapter, runtime);
   const { watchAllSessions, hooksEnabled } = settings;
   send(settings);
 
@@ -928,13 +931,14 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
  * client whose setting change was refused (refuseReadOnly), so its optimistic
  * toggle snaps back to the truth.
  */
-function settingsSnapshot(adapter: StateAdapter | undefined) {
+function settingsSnapshot(adapter: StateAdapter | undefined, runtime?: AgentRuntime) {
   return {
     type: 'settingsLoaded',
     soundEnabled: adapter?.getSetting(KEY_SOUND_ENABLED, true) ?? true,
     lastSeenVersion: adapter?.getSetting(KEY_LAST_SEEN_VERSION, '') ?? '',
     extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
-    watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
+    watchAllSessions:
+      !runtime?.projectOnly && (adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false),
     alwaysShowLabels: adapter?.getSetting(KEY_ALWAYS_SHOW_LABELS, false) ?? false,
     ghostHeadlessAgents: adapter?.getSetting(KEY_GHOST_HEADLESS_AGENTS, false) ?? false,
     // A single boolean carrying the CLAUDE provider's preference until the
@@ -990,7 +994,7 @@ function refuseReadOnly(
     case 'setShowTokens':
     case 'setBypassPermissions':
     case 'setShowHostDirectories':
-      send(settingsSnapshot(ctx.store.getAdapter()));
+      send(settingsSnapshot(ctx.store.getAdapter(), ctx.runtime));
       return;
     case 'addExternalAssetDirectory':
     case 'removeExternalAssetDirectory':

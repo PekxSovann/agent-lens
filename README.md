@@ -22,6 +22,22 @@ The CLI prints `TweenMe Agents server running at http://127.0.0.1:<port>/?token=
 
 Fix the port so bookmarks keep working: `node dist/cli.js --port 3100`. Stop it with Ctrl+C.
 
+### One office per project
+
+Install the command once, from this repo:
+
+```bash
+npm link
+```
+
+Then in any project folder:
+
+```bash
+pixel-agents here
+```
+
+That project gets its own office (its sessions and their sub-agents only, from the terminal or the Claude desktop app), with control on, opened in your browser. Press **+** to start Claude Code in the page. Run it again in the same folder and you get the same office; run it in another project and that one gets its own. `here` is short for `--project . --allow-control --open`; add `--port 3101` to keep the URL fixed. Not seen: sessions started in a subfolder or a git worktree of the project (Claude Code files them under another folder).
+
 ### Approve the hooks (once, in the browser)
 
 On first open, the intro tour ends with **Install Hooks**. Nothing is written until you click it. It adds **one command hook** (`node ~/.pixel-agents/hooks/claude-hook.js`) for Claude Code's events to your **global** `~/.claude/settings.json`, keeps your other settings, and saves a one-time backup as `settings.json.pixel-agents.backup`. The hook sends each event to the server on this machine; if the server isn't running, Claude Code is not slowed down or blocked.
@@ -38,6 +54,8 @@ To remove it: **Settings → Instant Detection (Hooks)** off. By hand: delete th
 | `--no-terminal`         | No embedded terminal: agents can't be launched from the browser.                                                                                                                     |
 | `--allow-control`       | Let the tokened browser launch, resume and close agents, use the terminal and skip-permissions mode, and answer permission prompts and questions from the board. **Off by default.** |
 | `--public-view`         | Let browsers **without** the token watch (read-only). Off by default: every connection needs the token.                                                                              |
+| `--project <dir>`       | An office for that project only; Watch All Sessions stays off and its saved agents are its own. One per project, each on its own port.                                               |
+| `--open`                | Open the office in the default browser.                                                                                                                                              |
 | `--rotate-token`        | Replace the token. Every old URL and bookmark stops working.                                                                                                                         |
 | `--help`                | List the flags.                                                                                                                                                                      |
 

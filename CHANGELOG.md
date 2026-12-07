@@ -4,6 +4,14 @@
 
 Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pixel-agents` command and `~/.pixel-agents` keep upstream's names.
 
+### Real-run fixes and one office per project
+
+- `pixel-agents here`: this folder's own office, control on, opened in the browser. `--project <dir>` (one office per project: its sessions only, its own saved agents, Watch All Sessions off, other Directories hidden and refused) and `--open`.
+- Hook events over the server's 64 KB limit (a big Write, a Read's output) were refused and lost; the hook now sends a trimmed copy. Answer cards still get the exact input.
+- The "Message <lead>" box was drawn under the bottom toolbar; it now stacks above it (and the roster) and hides while editing the layout.
+- Board **Columns** sizes from its real left edge and keeps four columns, scrolling sideways when narrow.
+- e2e: the standalone fixture matches the fork's URL line and starts with `--allow-control`.
+
 ### Phase 12: team kit, following the work
 
 - `pixel-agents init-team [dir]` adds a ready team (thinker, go-further, two backend builders, frontend, ops, test writer, security and code reviewers), a lead rule and a config matching the default office's rooms. Never changes existing files; refuses symlinked folders.

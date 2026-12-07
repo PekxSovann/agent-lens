@@ -2,9 +2,10 @@ import * as fs from 'fs';
 import * as http from 'http';
 import { isDeepStrictEqual } from 'util';
 
-import { HOOK_API_PREFIX } from '../../../../constants.js';
+import { HOOK_API_PREFIX, MAX_HOOK_BODY_SIZE } from '../../../../constants.js';
 import { SCHEDULE_ENV, SCHEDULE_MARKER_FIELD, scheduleMarker } from '../../../../scheduleMarker.js';
 import type { ServerTarget } from '../../../../serverConfig.js';
+import { fitHookBody } from './fitHookBody.js';
 import { liveServers, postToServer } from './serverRegistry.js';
 
 /** Per-server POST timeout. */
@@ -245,11 +246,13 @@ async function main(): Promise<void> {
           REPLY_HTTP_TIMEOUT_MS[kind],
           (out) => acceptableAnswer(kind, data, out),
         );
+  // The office's copy fits the server's limit; the answer-card copy above stays exact.
+  const eventBody = fitHookBody(data, MAX_HOOK_BODY_SIZE);
   const delivered = Promise.all(
     servers.map((server) =>
       postToServer(server, {
         path: `${HOOK_API_PREFIX}/claude`,
-        body,
+        body: eventBody,
         label,
         debug: hookDebug,
         timeoutMs: HOOK_POST_TIMEOUT_MS,

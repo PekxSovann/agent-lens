@@ -42,6 +42,9 @@ const EMPTY_STATE: AdapterState = { agents: [], seats: {}, cardOrder: [] };
 
 export interface FileStateAdapterOptions {
   namespace: ConfigNamespace;
+  /** Agents/seats/card order file name (`<stateName>-state.json`); default the namespace.
+   *  A per-project office keeps its own, so offices never restore each other's agents. */
+  stateName?: string;
 }
 
 export class FileStateAdapter implements StateAdapter {
@@ -53,7 +56,7 @@ export class FileStateAdapter implements StateAdapter {
     this.stateFilePath = path.join(
       os.homedir(),
       PIXEL_AGENTS_DIR,
-      `${options.namespace}-state.json`,
+      `${options.stateName ?? options.namespace}-state.json`,
     );
   }
 

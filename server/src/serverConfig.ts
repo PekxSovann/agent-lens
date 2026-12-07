@@ -27,6 +27,8 @@ export interface StandaloneAccess {
   allowControl?: boolean;
   /** --public-view: tokenless clients may watch. Absent (older entry) = false. */
   publicView?: boolean;
+  /** --project: the one project this office shows. Absent = every session it's allowed. */
+  project?: string;
 }
 
 /** Complete per-server discovery record stored in the multi-server registry. */
@@ -54,6 +56,7 @@ export function sameStandaloneAccess(
     running.host === wanted.host &&
     (running.allowControl ?? false) === (wanted.allowControl ?? false) &&
     (running.publicView ?? false) === (wanted.publicView ?? false) &&
+    running.project === wanted.project &&
     running.allowedHosts.length === wanted.allowedHosts.length &&
     running.allowedHosts.every((h, i) => h === wanted.allowedHosts[i])
   );
@@ -64,6 +67,7 @@ function isStandaloneAccess(value: unknown): value is StandaloneAccess {
     isRecord(value) &&
     typeof value.terminal === 'boolean' &&
     typeof value.host === 'string' &&
+    (value.project === undefined || typeof value.project === 'string') &&
     Array.isArray(value.allowedHosts) &&
     value.allowedHosts.every((h) => typeof h === 'string')
   );

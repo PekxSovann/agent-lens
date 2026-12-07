@@ -89,6 +89,8 @@ export class AgentRuntime {
 
   // Configuration refs (mutable, shared with scanners)
   readonly watchAllSessions = { current: false };
+  /** --project office: only its project's sessions, whatever Watch All Sessions says. */
+  projectOnly = false;
   readonly hooksEnabled = { current: true };
 
   // Dependencies

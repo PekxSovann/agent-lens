@@ -175,6 +175,8 @@ function spawnStandaloneHost(args: {
       args.hostPort.toString(),
       '--host',
       '127.0.0.1',
+      // The fork is watch-only by default; these specs drive launches, terminals and settings.
+      '--allow-control',
       ...(args.cliArgs ?? []),
     ],
     {
@@ -249,7 +251,8 @@ async function drainRecordedMessages(page: Page): Promise<RecordedServerMessage[
 /** The trailing `\s` is load-bearing: stdout arrives in chunks, and without a
  *  terminator a half-delivered line would match and yield a truncated URL that
  *  still parses (`http://127.0.0.1:501`). */
-const PRINTED_URL_PATTERN = /Pixel Agents server running at (\S+)\s/;
+// Any product name: the fork prints its own (core/src/branding.ts).
+const PRINTED_URL_PATTERN = / server running at (\S+)\s/;
 
 /**
  * Wait for the URL line the CLI prints on its own stdout, and hand back exactly

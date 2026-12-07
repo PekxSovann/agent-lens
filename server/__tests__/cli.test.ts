@@ -5,8 +5,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 
-import { CliArgsError, parseArgs } from '../src/cli.js';
+import { CliArgsError, cliArgv, parseArgs, projectStateName } from '../src/cli.js';
 import { CLAUDE_HOOK_EVENTS } from '../src/providers/hook/claude/constants.js';
+import { sameStandaloneAccess } from '../src/serverConfig.js';
 
 const CLI_BUNDLE = path.join(__dirname, '../../dist/cli.js');
 const CLI_START_TIMEOUT_MS = 10_000;
@@ -76,6 +77,34 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--port', '3100', 'init-team'])).toThrow(/Commands go first/);
     expect(() => parseArgs(['init-tem'])).toThrow(CliArgsError);
     expect(parseArgs(['--host', 'example.test']).host).toBe('example.test');
+  });
+
+  it("`here` is this folder's office with control on, opened in the browser", () => {
+    const args = parseArgs(cliArgv(['here', '--port', '3101'], '/work/app'));
+    expect(args.project).toBe(path.resolve('/work/app'));
+    expect(args.allowControl).toBe(true);
+    expect(args.open).toBe(true);
+    expect(args.port).toBe(3101);
+    expect(cliArgv(['--port', '1'], '/x')).toEqual(['--port', '1']);
+    expect(parseArgs([]).open).toBe(false);
+  });
+
+  it('--project pins an office to one folder, with its own saved agents and identity', () => {
+    expect(parseArgs(['--project', 'x/y']).project).toBe(path.resolve('x/y'));
+    expect(() => parseArgs(['--project'])).toThrow(/--project/);
+    expect(() => parseArgs(['--project', '--port'])).toThrow(/--project/);
+    expect(parseArgs([]).project).toBeUndefined();
+
+    const a = projectStateName('/Users/me/Perso/patron-maker');
+    expect(a).toMatch(/^standalone-patron-maker-[0-9a-f]{8}$/);
+    expect(projectStateName('/other/patron-maker')).not.toBe(a);
+
+    const base = { terminal: true, host: '127.0.0.1', allowedHosts: [] };
+    expect(sameStandaloneAccess({ ...base, project: '/a' }, { ...base, project: '/b' })).toBe(
+      false,
+    );
+    expect(sameStandaloneAccess({ ...base }, { ...base, project: '/a' })).toBe(false);
+    expect(sameStandaloneAccess({ ...base, project: '/a' }, { ...base, project: '/a' })).toBe(true);
   });
 
   // 2. Valid --port is accepted

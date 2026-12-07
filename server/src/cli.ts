@@ -8,6 +8,9 @@
  * Each connecting WebSocket client receives the full state on webviewReady.
  */
 
+import { spawn } from 'child_process';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
 import * as path from 'path';
 
 import { PRODUCT_NAME } from '../../core/src/branding.js';
@@ -37,6 +40,7 @@ import {
   WILDCARD_HOSTNAMES,
 } from './constants.js';
 import { Debates } from './debates.js';
+import { setProjectScope } from './directories.js';
 import { EndedAgents } from './endedAgents.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
@@ -94,6 +98,10 @@ export interface CliArgs {
   /** --public-view: a tokenless browser may watch (read-only), under an allowed
    *  Host. Off by default: every /ws connection needs the token. */
   publicView: boolean;
+  /** --project <dir>: an office for that project only (resolved; checked in main). */
+  project?: string;
+  /** --open: open the tokened URL in the default browser once the office is up. */
+  open: boolean;
 }
 
 /** Thrown by parseArgs on an invalid --port. Kept separate from process.exit so
@@ -110,6 +118,7 @@ export function parseArgs(argv: string[]): CliArgs {
     ptyHost: false,
     allowControl: false,
     publicView: false,
+    open: false,
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--port' || argv[i] === '-p') {
@@ -150,6 +159,14 @@ export function parseArgs(argv: string[]): CliArgs {
       args.allowControl = true;
     } else if (argv[i] === '--public-view') {
       args.publicView = true;
+    } else if (argv[i] === '--open') {
+      args.open = true;
+    } else if (argv[i] === '--project') {
+      const raw = argv[i + 1];
+      if (!raw || raw.startsWith('-'))
+        throw new CliArgsError('Missing value for --project: expected a project folder.');
+      args.project = path.resolve(raw);
+      i++;
     } else if (argv[i] === '--pty-host') {
       args.ptyHost = true;
     } else if (argv[i] === '--pty-host-socket') {
@@ -161,7 +178,7 @@ export function parseArgs(argv: string[]): CliArgs {
     } else if (!argv[i].startsWith('-')) {
       // Commands come first (`pixel-agents init-team`); a stray word is a typo, not a no-op.
       throw new CliArgsError(
-        `Unknown argument "${argv[i]}". Commands go first: pixel-agents init-team [dir]. See --help.`,
+        `Unknown argument "${argv[i]}". Commands go first: pixel-agents here, pixel-agents init-team [dir]. See --help.`,
       );
     } else if (argv[i] === '--help') {
       console.log(`${PRODUCT_NAME} (built on Pixel Agents)
@@ -182,6 +199,10 @@ Options:
   --public-view         Let browsers WITHOUT the token watch (read-only), at
                         localhost, a specific --host or an --allowed-host name.
                         Off by default: every connection needs the token
+  --open                Open the office in the default browser
+  --project <dir>       An office for that project only: its sessions and their
+                        sub-agents, never other folders' (Watch All Sessions is
+                        off there). Run one per project, each on its own --port
   --no-terminal         Disable the embedded terminal (watch agents only; no
                         launching or attaching from the browser)
   --pty-host            Development only: run agents' terminals in a separate
@@ -192,6 +213,8 @@ Options:
   --help                Show this help message
 
 Commands:
+  here [options]        This folder's own office, opened in the browser:
+                        --project . --allow-control --open (add other options)
   init-team [dir]       Add a ready team of specialist agents to a project
                         (default: the current folder): .claude/agents/*.md,
                         a team rule and agentoffice.config.json. Existing
@@ -341,10 +364,24 @@ async function main(): Promise<void> {
   if (process.argv[2] === 'init-team') runInitTeam(process.argv[3]);
   let args: CliArgs;
   try {
-    args = parseArgs(process.argv.slice(2));
+    args = parseArgs(cliArgv(process.argv.slice(2), process.cwd()));
   } catch (err) {
     console.error(`${LOG} ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
+  }
+  if (args.project) {
+    // Everything keyed on "the folder the office was started from" (the scanned project,
+    // the host Directory, launches) follows the project.
+    try {
+      if (!fs.statSync(args.project).isDirectory()) throw new Error('not a folder');
+      // One office per real folder: a symlink or other casing names the same project.
+      args.project = fs.realpathSync.native(args.project);
+      process.chdir(args.project);
+      setProjectScope(args.project);
+    } catch {
+      console.error(`${LOG} --project ${args.project}: not a folder this user can open.`);
+      process.exit(1);
+    }
   }
 
   // dist/ contains both the CLI bundle and the assets/ + webview/ directories
@@ -371,7 +408,10 @@ async function main(): Promise<void> {
 
   // ── Store + adapter (shared settings + standalone-scoped agents/seats) ──
   const store = new AgentStateStore();
-  const adapter = new FileStateAdapter({ namespace: 'standalone' });
+  const adapter = new FileStateAdapter({
+    namespace: 'standalone',
+    ...(args.project ? { stateName: projectStateName(args.project) } : {}),
+  });
   store.setAdapter(adapter);
 
   // characters.json is shared with the VS Code surface (and hand-editable): follow it.
@@ -517,6 +557,7 @@ async function main(): Promise<void> {
       rotateToken: args.rotateToken,
       allowControl: args.allowControl,
       publicView: args.publicView,
+      project: args.project,
     });
     currentConfig = { port: config.port, token: config.token };
     if (args.rotateToken) {
@@ -546,7 +587,9 @@ async function main(): Promise<void> {
     // runtime's single hooksEnabled ref follows the Claude provider until the
     // scanners grow per-provider awareness alongside the Settings UI.
     runtime.hooksEnabled.current = getHooksEnabled(claudeProvider.id);
-    runtime.watchAllSessions.current = adapter.getSetting('pixel-agents.watchAllSessions', false);
+    runtime.projectOnly = args.project !== undefined;
+    runtime.watchAllSessions.current =
+      !runtime.projectOnly && adapter.getSetting('pixel-agents.watchAllSessions', false);
 
     // Install hooks on startup if the persisted setting says so — gated on the
     // one-time consent to modify ~/.claude/settings.json.
@@ -610,6 +653,7 @@ async function main(): Promise<void> {
     console.log(
       `\n  ${PRODUCT_NAME} server running at http://${displayHost}:${config.port}/?token=${config.token}\n`,
     );
+    if (args.open) openInBrowser(`http://${displayHost}:${config.port}/?token=${config.token}`);
 
     // ── Graceful shutdown ──
     let shuttingDown = false;
@@ -655,4 +699,39 @@ if (require.main === module) {
     console.error(err);
     process.exit(1);
   });
+}
+
+/** `standalone-<folder>-<hash>`: one saved-agents file per project office. */
+export function projectStateName(project: string): string {
+  const slug =
+    path
+      .basename(project)
+      .replace(/[^A-Za-z0-9_-]/g, '_')
+      .slice(0, 40) || 'root';
+  const hash = crypto.createHash('sha256').update(project).digest('hex').slice(0, 8);
+  return `standalone-${slug}-${hash}`;
+}
+
+/** `pixel-agents here [options]`: this folder's own office, with control on, opened in the
+ *  browser. Every other argument list passes through unchanged. */
+export function cliArgv(argv: string[], cwd: string): string[] {
+  if (argv[0] !== 'here') return argv;
+  return ['--project', cwd, '--allow-control', '--open', ...argv.slice(1)];
+}
+
+/** Best effort: the URL still printed above if no browser opens. */
+function openInBrowser(url: string): void {
+  const [cmd, cmdArgs] =
+    process.platform === 'darwin'
+      ? ['open', [url]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '', url]]
+        : ['xdg-open', [url]];
+  try {
+    const child = spawn(cmd, cmdArgs, { stdio: 'ignore', detached: true });
+    child.on('error', () => console.log(`${LOG} Could not open a browser: open the URL above.`));
+    child.unref();
+  } catch {
+    console.log(`${LOG} Could not open a browser: open the URL above.`);
+  }
 }

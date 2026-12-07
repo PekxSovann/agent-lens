@@ -9,9 +9,11 @@ import {
   directoryAt,
   expandTilde,
   handleDirectoryClientMessage,
+  inProjectScope,
   listDirectories,
   removeUserDirectory,
   saveUserDirectory,
+  setProjectScope,
   validateDirectoryPath,
 } from '../src/directories.js';
 
@@ -133,6 +135,28 @@ describe('directories', () => {
   });
 
   // ── persistence round-trip ───────────────────────────────────
+
+  describe('--project scope', () => {
+    afterEach(() => setProjectScope(undefined));
+
+    it("lists only the project (the user's name for it kept) and refuses other folders", () => {
+      saveUserDirectory({ name: 'Other', path: beta });
+      saveUserDirectory({ name: 'My app', path: alpha });
+      setProjectScope(alpha);
+      expect(listDirectories([{ name: 'host', path: beta }]).map((d) => d.path)).toEqual([alpha]);
+      expect(listDirectories([])[0].name).toBe('My app');
+      expect(inProjectScope(alpha)).toBe(true);
+      expect(inProjectScope(beta)).toBe(false);
+
+      setProjectScope(undefined);
+      expect(inProjectScope(beta)).toBe(true);
+      expect(
+        listDirectories([])
+          .map((d) => d.path)
+          .sort(),
+      ).toEqual([alpha, beta].sort());
+    });
+  });
 
   describe('saveUserDirectory / removeUserDirectory', () => {
     it('persists an added Directory into the shared config and lists it', () => {

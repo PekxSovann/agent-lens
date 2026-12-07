@@ -126,8 +126,28 @@ function userDirectory(user: UserDirectory): Directory {
   return { ...user, source: 'user' };
 }
 
+/** --project office: its one folder (normalized). Unset = every Directory. */
+let projectScope: string | undefined;
+
+/** Pin this process to one project: the Directory list, launches and resumes stay in it. */
+export function setProjectScope(dir: string | undefined): void {
+  projectScope = dir === undefined ? undefined : normalizeDirectoryPath(dir);
+}
+
+/** Whether `dir` may be listed, launched or resumed in by this office. */
+export function inProjectScope(dir: string): boolean {
+  return projectScope === undefined || normalizeDirectoryPath(dir) === projectScope;
+}
+
 /** The union for this host, read fresh from the shared config. */
 export function listDirectories(hostDirectories: HostDirectoryEntry[]): Directory[] {
+  if (projectScope !== undefined) {
+    // The project itself is always offered, named like a host Directory unless the user named it.
+    const own = { name: directoryNameFor(projectScope), path: projectScope };
+    return buildDirectoryUnion(readConfig().directories, [own]).filter((d) =>
+      inProjectScope(d.path),
+    );
+  }
   return buildDirectoryUnion(readConfig().directories, hostDirectories);
 }
 
