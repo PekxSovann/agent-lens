@@ -26,7 +26,9 @@ const CONNECTION_STATE_TIMEOUT_MS = 15_000;
 test.describe('Standalone / UI', () => {
   test('board Columns lays the four lists side by side inside the office, remembered on reload @area:standalone', async ({
     page,
+    standalone,
   }) => {
+    void standalone; // starts the office this page loads
     const board = page.getByTestId('needs-you-board');
     await page.getByRole('button', { name: 'Board', exact: true }).click();
     await page.getByTestId('board-columns-toggle').check();
