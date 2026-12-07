@@ -699,7 +699,7 @@ function App() {
   const officeRegion = (
     <div
       ref={containerRef}
-      className={`relative h-full overflow-hidden ${isMobile ? 'w-full' : 'flex-1 min-w-0'}`}
+      className={`@container relative h-full overflow-hidden ${isMobile ? 'w-full' : 'flex-1 min-w-0'}`}
     >
       <OfficeCanvas
         officeState={officeState}

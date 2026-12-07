@@ -782,6 +782,8 @@ export const CONVERSATION_SEARCH_PREFETCH_PX = 120;
 export const CONVERSATION_EXPANDED_KEY = 'pixel-agents.conversationExpandedDirectories';
 /** localStorage key: whether this viewer shut the desktop conversation sidebar. */
 export const CONVERSATION_SIDEBAR_SHUT_KEY = 'pixel-agents.conversationSidebarShut';
+/** localStorage: the board laid out as kanban columns ('1') instead of one list. */
+export const BOARD_COLUMNS_KEY = 'agent-office.boardColumns';
 /** How long a Directory's section takes to unfold or fold in the conversation list. */
 export const CONVERSATION_UNFOLD_MS = 180;
 /** An agent card's height: its mug shot plus 1px padding and 2px border each

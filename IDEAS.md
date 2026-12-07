@@ -19,7 +19,7 @@ Features from the first Agent Lens prototype (Next.js, isometric SVG, Dec 2026) 
 ## Following the work
 
 - ✅ Built (phase 12, board option). **Follow mode.** The camera follows the work room to room (handoffs, newest activity).
-- **Board view.** Kanban columns per status next to the office view.
+- ✅ Built (phase 12, board option). **Board view.** Kanban columns per status next to the office view.
 - **Verdict guess.** PASS/FAIL guessed from a reviewer's last message (with negation handling), labelled "guessed".
 - ✅ Built (phase 12, board marker). **Stuck detection.** Running with no event for N seconds (default 120) → "maybe stuck".
 

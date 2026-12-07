@@ -88,7 +88,7 @@ A team is a specialty: a name, a colour, its members (subagent types from `.clau
 
 ## Following the work
 
-The **Board** (below the zoom buttons) lists every agent in Needs you / Working / Done / Ended. A working agent that has sent nothing for 2 minutes gets "Quiet for N min, maybe stuck" (a long test run is quiet too, hence "maybe"). Tick **Follow the work** on the board and the camera moves to whoever starts a task, staying at least 8 s on each; panning the office turns it off.
+The **Board** (below the zoom buttons) lists every agent in Needs you / Working / Done / Ended. A working agent that has sent nothing for 2 minutes gets "Quiet for N min, maybe stuck" (a long test run is quiet too, hence "maybe"). Tick **Follow the work** on the board and the camera moves to whoever starts a task, staying at least 8 s on each; panning the office turns it off. Tick **Columns** (desktop) to see the four lists side by side as a kanban board; each browser remembers it.
 
 ## Challenge kit
 

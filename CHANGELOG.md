@@ -9,6 +9,7 @@ Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pix
 - `pixel-agents init-team [dir]` adds a ready team (thinker, go-further, two backend builders, frontend, ops, test writer, security and code reviewers), a lead rule and a config matching the default office's rooms. Never changes existing files; refuses symlinked folders.
 - Board: a working agent silent for 2 minutes reads "Quiet for N min, maybe stuck".
 - Board option **Follow the work**: the camera moves to whoever starts a task (8 s minimum per agent); a manual pan turns it off.
+- Board option **Columns** (desktop): Needs you / Working / Done / Ended side by side as kanban columns, remembered per browser.
 
 ### Phase 7: name, intro, docs
 

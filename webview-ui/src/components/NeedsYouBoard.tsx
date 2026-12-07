@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { ChatMessage, ReplyPending, ScheduleList } from '../../../core/src/messages.js';
-import { STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
+import { BOARD_COLUMNS_KEY, STAMP_FAIL_FILL, STAMP_PASS_FILL, STAMP_TEXT } from '../constants.js';
 import { roundText, roundWarns, stampLabel, stampText } from '../office/challenges.js';
 import {
   BOARD_SECTIONS,
@@ -91,6 +91,9 @@ export function NeedsYouBoard({
 }: NeedsYouBoardProps) {
   const [now, setNow] = useState(() => Date.now());
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+  const [columnsPref, setColumnsPref] = useState(storedColumns);
+  // Kanban columns need the width: the phone keeps the list.
+  const columns = columnsPref && !mobile;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
 
@@ -183,7 +186,11 @@ export function NeedsYouBoard({
           aria-label="Agents board"
           data-testid="needs-you-board"
           className={`absolute max-h-[75vh] overflow-y-auto bg-bg-dark border-2 border-border shadow-pixel p-8 flex flex-col gap-8 focus-visible:outline-2 focus-visible:outline-accent-bright ${
-            mobile ? 'left-0 top-full mt-8 w-[calc(100vw-16px)]' : 'left-full top-0 ml-8 w-320'
+            mobile
+              ? 'left-0 top-full mt-8 w-[calc(100vw-16px)]'
+              : columns
+                ? 'left-full top-0 ml-8 w-[min(1040px,calc(100cqw-160px))]'
+                : 'left-full top-0 ml-8 w-320'
           }`}
           onKeyDown={onEscape}
         >
@@ -240,66 +247,94 @@ export function NeedsYouBoard({
                 Follow the work (camera moves to whoever starts a task; panning stops it)
               </label>
             )}
+            {!mobile && (
+              <label className="flex items-center gap-6 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={columnsPref}
+                  onChange={(e) => {
+                    setColumnsPref(e.target.checked);
+                    storeColumns(e.target.checked);
+                  }}
+                  data-testid="board-columns-toggle"
+                />
+                Columns (kanban view)
+              </label>
+            )}
           </div>
-          {BOARD_SECTIONS.map(({ bucket, title, icon }) => {
-            const rows = bucket === 'ended' ? ended : sections[bucket];
-            return (
-              <div key={bucket} data-testid={`board-section-${bucket}`}>
-                <div className="flex items-center justify-between gap-8">
-                  <h2 className={`text-base m-0 ${SECTION_TEXT[bucket]}`}>
-                    <span aria-hidden="true" className="inline-block w-16">
-                      {icon}
-                    </span>
-                    {title} ({rows.filter((r) => !r.child).length})
-                  </h2>
-                  {bucket === 'ended' && rows.length > 0 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setCleared(new Set([...cleared, ...rows.map((r) => r.key)]))}
-                    >
-                      Clear
-                    </Button>
+          <div
+            className={
+              columns
+                ? 'grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-8 items-start'
+                : 'flex flex-col gap-8'
+            }
+            data-testid="board-sections"
+            data-layout={columns ? 'columns' : 'list'}
+          >
+            {BOARD_SECTIONS.map(({ bucket, title, icon }) => {
+              const rows = bucket === 'ended' ? ended : sections[bucket];
+              return (
+                <div
+                  key={bucket}
+                  data-testid={`board-section-${bucket}`}
+                  className={columns ? 'min-w-0 border-2 border-border p-4' : undefined}
+                >
+                  <div className="flex items-center justify-between gap-8">
+                    <h2 className={`text-base m-0 ${SECTION_TEXT[bucket]}`}>
+                      <span aria-hidden="true" className="inline-block w-16">
+                        {icon}
+                      </span>
+                      {title} ({rows.filter((r) => !r.child).length})
+                    </h2>
+                    {bucket === 'ended' && rows.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setCleared(new Set([...cleared, ...rows.map((r) => r.key)]))}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                  {rows.length === 0 ? (
+                    <p className="text-sm text-text-muted m-0 pl-16">Nobody</p>
+                  ) : (
+                    <ul className="list-none m-0 p-0 flex flex-col gap-2">
+                      {rows.map((row) => (
+                        <li key={row.key} className={row.child ? 'pl-24' : ''}>
+                          <BoardRowView
+                            row={row}
+                            since={formatSince(sinceOf(row), now)}
+                            quiet={quietText(row, activityAt?.(row.id), now)}
+                            onSelect={onSelect}
+                          />
+                          {onReplyAction &&
+                            cards
+                              .get(row.key)
+                              ?.map((card) => (
+                                <ReplyCard
+                                  key={card.id}
+                                  card={card}
+                                  who={rowLabel.get(row.key) ?? 'An agent'}
+                                  onAction={onAction}
+                                />
+                              ))}
+                          {onChatSend && !row.child && row.bucket !== 'ended' && (
+                            <ChatToggle
+                              agentId={row.id}
+                              who={row.label}
+                              messages={chatMessages.filter((m) => m.agentId === row.id)}
+                              onSend={onChatSend}
+                            />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
-                {rows.length === 0 ? (
-                  <p className="text-sm text-text-muted m-0 pl-16">Nobody</p>
-                ) : (
-                  <ul className="list-none m-0 p-0 flex flex-col gap-2">
-                    {rows.map((row) => (
-                      <li key={row.key} className={row.child ? 'pl-24' : ''}>
-                        <BoardRowView
-                          row={row}
-                          since={formatSince(sinceOf(row), now)}
-                          quiet={quietText(row, activityAt?.(row.id), now)}
-                          onSelect={onSelect}
-                        />
-                        {onReplyAction &&
-                          cards
-                            .get(row.key)
-                            ?.map((card) => (
-                              <ReplyCard
-                                key={card.id}
-                                card={card}
-                                who={rowLabel.get(row.key) ?? 'An agent'}
-                                onAction={onAction}
-                              />
-                            ))}
-                        {onChatSend && !row.child && row.bucket !== 'ended' && (
-                          <ChatToggle
-                            agentId={row.id}
-                            who={row.label}
-                            messages={chatMessages.filter((m) => m.agentId === row.id)}
-                            onSend={onChatSend}
-                          />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
           {schedules && (
             <div data-testid="board-section-scheduled">
               <h2 className="text-base m-0 text-text">
@@ -459,4 +494,21 @@ function BoardRowView({
       {body}
     </button>
   );
+}
+
+function storedColumns(): boolean {
+  try {
+    return localStorage.getItem(BOARD_COLUMNS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function storeColumns(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(BOARD_COLUMNS_KEY, '1');
+    else localStorage.removeItem(BOARD_COLUMNS_KEY);
+  } catch {
+    // Not remembered; the toggle still works for this visit.
+  }
 }
