@@ -53,7 +53,11 @@ import type { Replies } from './replies.js';
 import type { Schedules } from './schedules.js';
 import { launchStandaloneAgent } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
-import { applyUsageBridgeChoice, usageSnapshotMessages } from './usageLimits.js';
+import {
+  applyUsageBridgeChoice,
+  PRIVILEGED_BROADCAST_TYPES,
+  usageSnapshotMessages,
+} from './usageLimits.js';
 
 type WsSend = (message: Record<string, unknown>) => void;
 
@@ -902,7 +906,9 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // 8. Agent state, AFTER layoutLoaded -- the characters they target only
   // exist once the layout flush creates them. Without this a reconnecting
   // client shows bare characters until each agent takes another turn.
-  resendAgentActivity(send, store);
+  resendAgentActivity((m) => {
+    if (ctx.privileged || !PRIVILEGED_BROADCAST_TYPES.has(String(m.type))) send(m);
+  }, store);
   if (ctx.endedAgents) send(redactDeep(ctx.endedAgents.message()));
   for (const m of ctx.challenges?.messages() ?? []) send(redactDeep({ ...m }));
   if (ctx.debates) send(redactDeep({ ...ctx.debates.message() }));

@@ -36,6 +36,8 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   'usageBridgeStatus',
   // The Scheduler room's list: job names and command summaries (schedules.ts).
   'schedules',
+  // What the agent writes between tool calls: the owner's conversation, not a viewer's.
+  'agentNote',
 ]);
 
 let cache: Record<string, StoredUsage> | null = null;

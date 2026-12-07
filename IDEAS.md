@@ -16,6 +16,10 @@ Features from the first Agent Lens prototype (Next.js, isometric SVG, Dec 2026) 
 - **Main chat that dispatches.** One chat box; `@agent` routes a message to that agent (delivered at its next turn end).
 - **Per-agent chat view.** Conversation from the transcript as a chat, auto-scroll to the bottom unless the owner is reading higher up.
 
+## Office radio
+
+- **YouTube Music playlist doesn't play yet** (owner, 2026-12-07). The setting and the embedded player are in (01d6588) but nothing plays. Check: the embed's error (videoseries + list from music.youtube.com links, auto-generated "RD…"/"OLAK…" lists, signed-out browser), autoplay policy, and whether YouTube Music-only playlists embed at all.
+
 ## Following the work
 
 - ✅ Built (phase 12, board option). **Follow mode.** The camera follows the work room to room (handoffs, newest activity).

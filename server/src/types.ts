@@ -81,6 +81,9 @@ export interface AgentState {
    *  so a 0 after /clear is a real reading, re-sent on every connect. */
   contextReported?: boolean;
 
+  /** Latest agentNote text (redacted, capped), resent on connect. */
+  lastNote?: string;
+
   // -- Token totals (server/src/tokenUsage.ts) --
   /** Running total of this transcript's usage, absent until a usage record is read. */
   tokens?: TokenCounts;

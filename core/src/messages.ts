@@ -19,6 +19,7 @@ export type ServerMessage =
   | AgentToolsClear
   | AgentToolPermission
   | AgentToolPermissionClear
+  | AgentNote
   | SubagentToolStart
   | SubagentToolDone
   | SubagentClear
@@ -190,6 +191,13 @@ export interface AgentToolPermission {
 export interface AgentToolPermissionClear {
   type: 'agentToolPermissionClear';
   id: number;
+}
+
+export interface AgentNote {
+  type: 'agentNote';
+  id: number;
+  parentToolId?: string;
+  text: string;
 }
 
 export interface SubagentToolStart {

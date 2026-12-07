@@ -914,3 +914,6 @@ export const HANDOFF_PAPER_INK = '#0a0a14';
 
 /** Needs-you board: a working agent silent this long is marked "maybe stuck". */
 export const QUIET_AFTER_MS = 120_000;
+
+/** Recent agentNotes kept per agent / sub-agent for the recap card. */
+export const NOTE_HISTORY_MAX = 8;

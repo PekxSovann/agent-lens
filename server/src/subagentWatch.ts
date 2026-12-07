@@ -203,6 +203,15 @@ export class SubagentWatch {
         });
         break;
       }
+      case 'agentNote': {
+        this.mainStore.broadcast({
+          type: 'agentNote',
+          id: leadId,
+          parentToolId: spawnToolUseId,
+          text: message.text,
+        });
+        break;
+      }
       case 'agentToolPermission': {
         this.mainStore.broadcast({
           type: 'subagentToolPermission',

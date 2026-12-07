@@ -11,7 +11,8 @@ import { hasPromotedBackgroundAgent } from './teamUtils.js';
  * 3. Background tools with runInBackground + isTeammateSpawn flags, skipping promoted spawns
  * 4. Waiting or active status
  * 5. Context usage
- * 6. Token totals
+ * 6. Latest note
+ * 7. Token totals
  */
 export function resendAgentActivity(
   rawSend: (message: Record<string, unknown>) => void,
@@ -96,7 +97,10 @@ export function resendAgentActivity(
       });
     }
 
-    // 6. Token totals: its own, then its watched sub-agents'
+    // 6. Latest note (privileged sockets only: the caller filters PRIVILEGED_BROADCAST_TYPES)
+    if (agent.lastNote) send({ type: 'agentNote', id, text: agent.lastNote });
+
+    // 7. Token totals: its own, then its watched sub-agents'
     if (agent.tokens) send({ type: 'agentTokens', id, tokens: agent.tokens });
     for (const [parentToolId, tokens] of agent.subagentTokens ?? []) {
       send({ type: 'agentTokens', id, parentToolId, tokens });

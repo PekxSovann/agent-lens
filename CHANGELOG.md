@@ -14,6 +14,7 @@ Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pix
 - Recap card (bottom-left): per lead, each helper's role, task and current step; a line goes to that helper.
 - A sub-agent with no team shows its own type ("explorer") instead of a guessed role.
 - Office radio: play a YouTube Music playlist instead (radio settings; browser office only), in YouTube's visible, privacy-enhanced player; it and the office tunes never play together.
+- Agent notes: each agent's and helper's latest note (the text it writes between tools) on the recap and board rows; select a lead to see every helper's last 8. Redacted on the server before the 140-character cut; never sent to view-only viewers.
 - e2e: the standalone fixture matches the fork's URL line and starts with `--allow-control`.
 
 ### Phase 12: team kit, following the work

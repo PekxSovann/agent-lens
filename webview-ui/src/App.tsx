@@ -160,6 +160,7 @@ function App() {
     showAreas,
     setShowAreas,
     agentTokens,
+    agentNotes,
     showTokens,
     setShowTokens,
     bypassPermissions,
@@ -516,6 +517,7 @@ function App() {
         rounds: roundsFor(id, reviewRounds),
         tokens: agentTokens[badgeKey(id)],
         subTokens: subTokensOf(agentTokens, id),
+        notes: agentNotes[badgeKey(id)],
       };
     }),
     subagentCharacters.map((sub) => ({
@@ -532,6 +534,7 @@ function App() {
       tokens: agentTokens[badgeKey(sub.parentAgentId, sub.parentToolId)],
       reply: replyKindOf(badgeKey(sub.parentAgentId, sub.parentToolId)),
       toolError: toolErrors[badgeKey(sub.parentAgentId, sub.parentToolId)],
+      notes: agentNotes[badgeKey(sub.parentAgentId, sub.parentToolId)],
     })),
     endedAgents,
   );
@@ -705,7 +708,13 @@ function App() {
   const recaps =
     isBoardOpen || editor.isEditMode ? [] : helperRecaps(boardSections, focusedAgentId);
   const recap =
-    recaps.length > 0 ? <HelperRecap recaps={recaps} onSelect={handleBoardSelect} /> : null;
+    recaps.length > 0 ? (
+      <HelperRecap
+        recaps={recaps}
+        onSelect={handleBoardSelect}
+        expanded={focusedAgentId !== null}
+      />
+    ) : null;
   const leadChat =
     selectedLeadRow && !isBoardOpen && !editor.isEditMode ? (
       <ChatToggle

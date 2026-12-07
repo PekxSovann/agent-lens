@@ -19,6 +19,7 @@ import {
   applyAgentTokens,
   dropAgentTokens,
   freshActivity,
+  pushNote,
 } from '../components/board.js';
 import { cardOrderOf } from '../components/cardBar.js';
 import {
@@ -196,6 +197,8 @@ interface ExtensionMessageState {
   setShowAreas: (v: boolean) => void;
   /** Running token totals (agentTokens), by badgeKey: an agent, or a sub-agent by parent + tool. */
   agentTokens: Record<string, TokenCounts>;
+  /** Recent agentNotes per badgeKey (an agent, or a sub-agent by parent + tool), oldest first. */
+  agentNotes: Record<string, string[]>;
   /** Persisted: token counts next to the office badges. */
   showTokens: boolean;
   setShowTokens: (v: boolean) => void;
@@ -292,6 +295,7 @@ export function useExtensionMessages(
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
   const [agentTokens, setAgentTokens] = useState<Record<string, TokenCounts>>({});
+  const [agentNotes, setAgentNotes] = useState<Record<string, string[]>>({});
   const [showTokens, setShowTokens] = useState(false);
   const [bypassPermissions, setBypassPermissions] = useState(false);
   const [showHostDirectories, setShowHostDirectories] = useState(false);
@@ -400,7 +404,12 @@ export function useExtensionMessages(
     // snapshot to rebuild. Live sub-agents return on the spot they left.
     let resyncPending = false;
     const resyncFromSnapshot = (os: OfficeState, incoming: number[]) => {
-      for (const id of staleAgentIds(os.characters.keys(), incoming)) closeAgent(os, id);
+      for (const id of staleAgentIds(os.characters.keys(), incoming)) {
+        closeAgent(os, id);
+        // A restarted server may hand this id to a new agent: it starts with none of these.
+        setAgentTokens((prev) => dropAgentTokens(prev, id));
+        setAgentNotes((prev) => dropAgentTokens(prev, id));
+      }
       os.detachSubagentsForResync();
       setSubagentCharacters([]);
       setSubagentTools({});
@@ -624,6 +633,7 @@ export function useExtensionMessages(
       } else if (msg.type === 'agentClosed') {
         closeAgent(os, msg.id as number);
         setAgentTokens((prev) => dropAgentTokens(prev, msg.id as number));
+        setAgentNotes((prev) => dropAgentTokens(prev, msg.id as number));
       } else if (msg.type === 'existingAgents') {
         const incoming = msg.agents as number[];
         if (resyncPending) {
@@ -904,6 +914,10 @@ export function useExtensionMessages(
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
         setToolErrors((prev) => clearToolError(prev, badgeKey(id, parentToolId)));
+        const noteKey = badgeKey(id, parentToolId);
+        setAgentNotes((prev) =>
+          Object.fromEntries(Object.entries(prev).filter(([k]) => k !== noteKey)),
+        );
         const clearedSub = os.getSubagentId(id, parentToolId);
         if (clearedSub !== null) setPermissionBubbles((prev) => omitKey(prev, clearedSub));
         os.forgetBadge(id, parentToolId);
@@ -1094,6 +1108,12 @@ export function useExtensionMessages(
             msg.tokens as TokenCounts,
           ),
         );
+      } else if (msg.type === 'agentNote') {
+        const key = badgeKey(msg.id, msg.parentToolId);
+        setAgentNotes((prev) => {
+          const notes = pushNote(prev[key], msg.text);
+          return notes === prev[key] ? prev : { ...prev, [key]: notes };
+        });
       } else if (msg.type === 'agentContextUsage') {
         const id = msg.id as number;
         os.setAgentContext(id, msg.contextTokens as number, msg.maxContextTokens as number);
@@ -1190,6 +1210,7 @@ export function useExtensionMessages(
     showAreas,
     setShowAreas,
     agentTokens,
+    agentNotes,
     showTokens,
     setShowTokens,
     bypassPermissions,

@@ -1,10 +1,11 @@
 const debug = process.env.PIXEL_AGENTS_DEBUG !== '0';
 
 import type { HookProvider } from '../../core/src/provider.js';
+import { redact } from '../../core/src/redact.js';
 import { nextEventSeq } from './agentState.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { launchSpawn, readCompletionNotices } from './backgroundSpawns.js';
-import { TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
+import { AGENT_NOTE_MAX_CHARS, TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
 import { updateContextUsage } from './contextUsage.js';
 import { hasInlineTeammates, hasPromotedBackgroundAgent } from './teamUtils.js';
 import {
@@ -147,6 +148,10 @@ function textsOf(content: unknown): string[] {
 
 const textOf = (content: unknown): string => textsOf(content).join('\n');
 
+/** One line, redacted BEFORE the cut (a cut secret no longer matches its pattern). */
+const noteOf = (text: string): string =>
+  redact(text.replace(/\s+/g, ' ').trim()).slice(0, AGENT_NOTE_MAX_CHARS);
+
 /**
  * Whether a user record is the owner typing: not a record the CLI marks as its own
  * (isMeta: local-command caveats; isCompactSummary: the "continued from a previous
@@ -227,6 +232,11 @@ export function processTranscriptLine(
       const hasToolUse = blocks.some((b) => b.type === 'tool_use');
       const text = textOf(blocks);
       if (text) challengeListener?.assistantText(agentId, text);
+      const note = noteOf(text);
+      if (note) {
+        agent.lastNote = note;
+        agents.broadcast({ type: 'agentNote', id: agentId, text: note });
+      }
 
       if (hasToolUse) {
         cancelWaitingTimer(agentId, waitingTimers);
@@ -649,6 +659,8 @@ function processProgressRecord(
   if (!Array.isArray(content)) return;
 
   if (msgType === 'assistant') {
+    const note = noteOf(textOf(content));
+    if (note) agents.broadcast({ type: 'agentNote', id: agentId, parentToolId, text: note });
     let hasNonExemptSubTool = false;
     for (const block of content) {
       if (block.type === 'tool_use' && block.id) {

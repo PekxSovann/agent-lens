@@ -7,7 +7,7 @@ import type {
   ScheduleSource,
   TokenCounts,
 } from '../../../core/src/messages.js';
-import { QUIET_AFTER_MS } from '../constants.js';
+import { NOTE_HISTORY_MAX, QUIET_AFTER_MS } from '../constants.js';
 import { ROLE_BADGE_TEXT } from '../office/badge.js';
 import type { ReviewStamp, RoundCount } from '../office/challenges.js';
 import { extractToolName } from '../office/toolUtils.js';
@@ -67,6 +67,10 @@ export interface BoardRow {
   badge?: string;
   /** What it waits for or does. */
   detail: string;
+  /** Its latest note: the text it wrote between tool calls (agentNote). */
+  note?: string;
+  /** Its recent notes, oldest first (the latest is `note`). */
+  notes?: string[];
   /** When an ended agent ended (ms epoch). */
   endedAt?: number;
   /** When it entered this section (ms epoch): set by trackSince. */
@@ -102,6 +106,8 @@ export interface BoardLiveAgent {
   /** The kind of its own oldest answer card, if any. */
   reply?: 'permission' | 'question';
   toolError?: ToolErrorMark;
+  /** Its recent agentNotes, oldest first. */
+  notes?: string[];
 }
 
 export interface BoardSubagent {
@@ -118,6 +124,8 @@ export interface BoardSubagent {
   tokens?: TokenCounts;
   reply?: 'permission' | 'question';
   toolError?: ToolErrorMark;
+  /** Its recent agentNotes, oldest first. */
+  notes?: string[];
 }
 
 const REPLY_TEXT = { permission: 'Permission: answer here', question: 'Question for you' } as const;
@@ -195,6 +203,7 @@ export function buildBoard(
       detail,
       endedAt: endedEntry?.endedAt,
       ...(a.toolError && bucket !== 'ended' ? { toolError: a.toolError } : {}),
+      ...(a.notes?.length && bucket !== 'ended' ? { note: a.notes.at(-1), notes: a.notes } : {}),
       ...(a.verdict ? { verdict: a.verdict } : {}),
       ...(a.rounds?.length ? { rounds: a.rounds } : {}),
       ...(a.tokens ? { tokens: a.tokens } : {}),
@@ -217,6 +226,7 @@ export function buildBoard(
             ? 'Permission needed'
             : (s.activeStatus ?? 'Idle'),
         ...(s.toolError ? { toolError: s.toolError } : {}),
+        ...(s.notes?.length ? { note: s.notes.at(-1), notes: s.notes } : {}),
         ...(s.verdict ? { verdict: s.verdict } : {}),
         ...(s.tokens ? { tokens: s.tokens } : {}),
       });
@@ -394,8 +404,22 @@ export function applyAgentTokens(
   return next;
 }
 
-/** Forget a closed agent's totals and its sub-agents' (or only the sub-agents'). */
-export function dropAgentTokens(prev: TokensByKey, id: number, subsOnly = false): TokensByKey {
+/** One agentNote into a key's history: newest last, a repeat of the last one skipped, capped. */
+export function pushNote(
+  prev: string[] | undefined,
+  text: string,
+  max = NOTE_HISTORY_MAX,
+): string[] {
+  if (prev?.at(-1) === text) return prev;
+  return [...(prev ?? []), text].slice(-max);
+}
+
+/** Forget a closed agent's totals and its sub-agents' (or only the sub-agents'); notes too. */
+export function dropAgentTokens<T>(
+  prev: Record<string, T>,
+  id: number,
+  subsOnly = false,
+): Record<string, T> {
   return Object.fromEntries(
     Object.entries(prev).filter(([key]) => !ownsKey(id, key) && (subsOnly || key !== String(id))),
   );
@@ -524,6 +548,10 @@ export interface RecapLine {
   who: string;
   task: string;
   now: string;
+  /** Its latest note, if it wrote one. */
+  note?: string;
+  /** Its recent notes, oldest first. */
+  notes: string[];
   needsYou: boolean;
 }
 
@@ -549,6 +577,8 @@ export function helperRecaps(
       who: r.badge ?? 'Sub-agent',
       task: r.label || 'Task',
       now: r.detail,
+      note: r.note,
+      notes: r.notes ?? [],
       // A helper sits in its lead's column: its own prompt shows in its detail text.
       needsYou:
         r.detail === 'Permission needed' || Object.values(REPLY_TEXT).includes(r.detail as never),

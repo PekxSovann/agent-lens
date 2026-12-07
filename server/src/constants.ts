@@ -246,3 +246,6 @@ export const NEW_CONVERSATION_TITLE = 'New conversation';
 /** Most agent ids a saved card order keeps. The order is pruned to live agents
  *  on every save, so this only bounds a hand-edited or hostile payload. */
 export const MAX_CARD_ORDER_LENGTH = 1_000;
+
+/** An agentNote (the assistant's text between tool calls) is cut to this many characters. */
+export const AGENT_NOTE_MAX_CHARS = 140;

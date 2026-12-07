@@ -91,6 +91,7 @@ components:
         - $ref: '#/components/schemas/AgentToolsClear'
         - $ref: '#/components/schemas/AgentToolPermission'
         - $ref: '#/components/schemas/AgentToolPermissionClear'
+        - $ref: '#/components/schemas/AgentNote'
         # Sub-agent activity
         - $ref: '#/components/schemas/SubagentToolStart'
         - $ref: '#/components/schemas/SubagentToolDone'
@@ -403,6 +404,25 @@ components:
           const: agentToolPermissionClear
         id:
           type: integer
+
+    AgentNote:
+      description: |
+        The agent's latest short note: the text Claude Code writes between tool
+        calls, whitespace-collapsed, redacted and capped. With `parentToolId`,
+        the note of the sub-agent its lead spawned with that tool. Tokened
+        sockets only; resent on connect (lead notes only).
+      type: object
+      additionalProperties: false
+      required: [type, id, text]
+      properties:
+        type:
+          const: agentNote
+        id:
+          type: integer
+        parentToolId:
+          type: string
+        text:
+          type: string
 
     SubagentToolStart:
       description: Sub-agent (e.g. Task) started a tool.

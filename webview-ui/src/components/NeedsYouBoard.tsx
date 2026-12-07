@@ -439,6 +439,13 @@ function BoardRowView({
         <span className="ml-auto text-xs text-text-muted shrink-0">{since}</span>
       </span>
       <span className="block text-sm text-text-muted truncate">{row.detail}</span>
+      {row.note && (
+        <span className="block text-sm text-text-muted truncate">
+          <span aria-hidden="true">💭 </span>
+          <span className="sr-only">Note: </span>
+          {row.note}
+        </span>
+      )}
       {quiet && (
         <span className="block text-sm truncate text-status-permission" data-testid="board-quiet">
           <span aria-hidden="true">⏸ </span>

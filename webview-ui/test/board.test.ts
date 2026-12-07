@@ -14,6 +14,7 @@ import {
   formatTokens,
   freshActivity,
   helperRecaps,
+  pushNote,
   quietText,
   type SinceEntry,
   subTokensOf,
@@ -411,6 +412,41 @@ describe('helperRecaps', () => {
       ['Builder · Backend', 'Plan the API', 'Editing api.ts', false],
       ['Sub-agent', 'Task', 'Permission needed', true],
     ]);
+  });
+
+  it('carries the lead and helper notes (agentNote) to the board rows and the recap', () => {
+    const noted = buildBoard(
+      [
+        live(1, {
+          tools: [{ toolId: 'v', status: 'Task: plan', done: false }],
+          notes: ['Plan first'],
+        }),
+      ],
+      [
+        {
+          id: -1,
+          parentAgentId: 1,
+          parentToolId: 'v',
+          label: 'x',
+          permission: false,
+          notes: ['Look', 'Reading the API'],
+        },
+      ],
+      [],
+    );
+    const rows = Object.values(noted).flat();
+    expect(rows.map((r) => r.note)).toEqual(['Plan first', 'Reading the API']);
+    const [line] = helperRecaps(noted, null)[0].lines;
+    expect([line.note, line.notes]).toEqual(['Reading the API', ['Look', 'Reading the API']]);
+  });
+
+  it('keeps a short note history: newest last, a repeat skipped, capped at 8', () => {
+    let notes: string[] | undefined;
+    for (let i = 1; i <= 10; i++) notes = pushNote(notes, `n${i}`);
+    expect(notes).toEqual(['n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'n10']);
+    const same = pushNote(notes, 'n10');
+    expect(same).toBe(notes);
+    expect(pushNote(['a'], 'b')).toEqual(['a', 'b']);
   });
 
   it('shows the selected lead (or the lead of a selected helper) only, and caps the lines', () => {
