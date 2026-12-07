@@ -11,6 +11,7 @@ import {
   boardTokenTotals,
   buildBoard,
   debateLines,
+  helperRecaps,
   type SinceEntry,
   subTokensOf,
   trackSince,
@@ -23,6 +24,7 @@ import { ConnectionIndicator } from './components/ConnectionIndicator.js';
 import { DebugView } from './components/DebugView.js';
 import { DirectoryModal } from './components/DirectoryModal.js';
 import { EditActionBar } from './components/EditActionBar.js';
+import { HelperRecap } from './components/HelperRecap.js';
 import { IntroBubble } from './components/IntroBubble.js';
 import { LoadingScene } from './components/LoadingScene.js';
 import { MigrationNotice } from './components/MigrationNotice.js';
@@ -698,6 +700,11 @@ function App() {
   // (ToolOverlay geometry) rides along either way.
   // Message the selected lead (--allow-control): the phone floats it bottom-left; the desktop
   // stacks it above the toolbar (and its roster), never over the layout editor.
+  // The sub-agents' recap: the selected lead's helpers, or every lead's when none is selected.
+  const recaps =
+    isBoardOpen || editor.isEditMode ? [] : helperRecaps(boardSections, focusedAgentId);
+  const recap =
+    recaps.length > 0 ? <HelperRecap recaps={recaps} onSelect={handleBoardSelect} /> : null;
   const leadChat =
     selectedLeadRow && !isBoardOpen && !editor.isEditMode ? (
       <ChatToggle
@@ -803,12 +810,18 @@ function App() {
             />
           )}
 
-          {isMobile && leadChat && (
-            <div
-              className="absolute bottom-8 left-8 z-20 w-[360px] max-w-[calc(100%-16px)] bg-bg-dark border-2 border-border py-2"
-              data-testid="selected-lead-chat"
-            >
-              {leadChat}
+          {(isMobile || officeReadOnly) && (recap || leadChat) && (
+            // No bottom toolbar here (phone, view-only): the recap and chat float bottom-left.
+            <div className="absolute bottom-8 left-8 z-20 max-w-[calc(100%-16px)] flex flex-col gap-4">
+              {recap}
+              {leadChat && (
+                <div
+                  className="w-[360px] max-w-full bg-bg-dark border-2 border-border py-2"
+                  data-testid="selected-lead-chat"
+                >
+                  {leadChat}
+                </div>
+              )}
             </div>
           )}
 
@@ -957,7 +970,21 @@ function App() {
           setting would be refused by the server anyway. */}
       {!isMobile && !officeReadOnly && (
         <BottomToolbar
-          above={leadChat}
+          above={
+            recap || leadChat ? (
+              <>
+                {recap}
+                {leadChat && (
+                  <div
+                    className="w-[360px] max-w-full bg-bg-dark border-2 border-border py-2"
+                    data-testid="selected-lead-chat"
+                  >
+                    {leadChat}
+                  </div>
+                )}
+              </>
+            ) : null
+          }
           isEditMode={editor.isEditMode}
           onToggleEditMode={editor.handleToggleEditMode}
           isSettingsOpen={isSettingsOpen}

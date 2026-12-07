@@ -12,7 +12,7 @@ import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
 
 interface BottomToolbarProps {
-  /** Drawn above the toolbar and its roster, in the same stack (the lead chat). */
+  /** Drawn above the toolbar and its roster, in the same stack (the recap, the lead chat). */
   above?: ReactNode;
   isEditMode: boolean;
   onToggleEditMode: () => void;
@@ -115,14 +115,7 @@ export function BottomToolbar({
     // office so the roster above the toolbar can use its width; it passes
     // presses through everywhere but its panels.
     <div className="absolute left-10 right-10 bottom-10 z-20 flex flex-col items-start gap-4 pointer-events-none">
-      {above && (
-        <div
-          className="pointer-events-auto w-[360px] max-w-full bg-bg-dark border-2 border-border py-2"
-          data-testid="selected-lead-chat"
-        >
-          {above}
-        </div>
-      )}
+      {above && <div className="pointer-events-auto flex flex-col gap-4 max-w-full">{above}</div>}
       {rosterPanel.mounted && (
         <div
           ref={menus.rosterRef}

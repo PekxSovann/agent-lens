@@ -55,8 +55,9 @@ import { advanceMatrixEffect, startMatrixEffect } from './matrixEffectState.js';
 import { createPet, updatePet } from './petEntity.js';
 import { anchorTile, closestFreeSeat } from './seatPlacement.js';
 
-/** Whether a character sits in a chair: helpers stand by their lead, and a
- *  departing character is leaving. */
+/** Whether a character is seated by the office's own rules (layout rebuild, debates,
+ *  scheduler): helpers pick their desk themselves (seatSubagent), and a departing
+ *  character is leaving. */
 function takesSeat(ch: Character): boolean {
   return !ch.isSubagent && ch.matrixEffect !== 'despawn';
 }
@@ -203,6 +204,41 @@ export class OfficeState {
 
   setBadge(badge: AgentBadge): void {
     this.badges.set(badgeKey(badge.id, badge.parentToolId), badge);
+    // A sub-agent's team became known: it works from a desk in that team's room.
+    if (badge.parentToolId !== undefined) {
+      const id = this.getSubagentId(badge.id, badge.parentToolId);
+      if (id !== null) this.seatSubagent(id);
+    }
+  }
+
+  /** Reduced motion: helpers appear at their desk instead of walking there (set by the host). */
+  reducedMotion = false;
+
+  /**
+   * A sub-agent works at a desk, not behind its lead: a free seat in its team's room when its
+   * type has one, else the free seat nearest its lead in the lead's own room (never the Debate
+   * or Scheduler room). One seat always stays free for the next agent. It keeps its seat until
+   * its task ends. No seat to take: it stays by its lead as before.
+   */
+  private seatSubagent(id: number): void {
+    const ch = this.characters.get(id);
+    if (!ch || !ch.isSubagent || ch.matrixEffect === 'despawn') return;
+    const areas = this.teamAreas(id);
+    if (ch.seatId && (!areas || areas.includes(this.seatZone(ch.seatId) ?? ''))) return;
+    const free = [...this.seats].filter(([, seat]) => !seat.assigned);
+    if (free.length < 2) return;
+    let seatId = this.freeSeatInAreas(areas);
+    if (!seatId && !ch.seatId) {
+      const lead = ch.parentAgentId !== null ? this.characters.get(ch.parentAgentId) : undefined;
+      const near = anchorTile(lead, this.seats);
+      const zone = lead?.seatId ? this.seatZone(lead.seatId) : null;
+      const shared = zone !== null && ['debate', 'scheduler'].includes(zone.toLowerCase());
+      if (near && !shared) {
+        const sameRoom = new Map(free.filter(([uid]) => this.seatZone(uid) === zone));
+        seatId = closestFreeSeat(sameRoom, near.col, near.row);
+      }
+    }
+    if (seatId) this.moveToSeat(id, seatId, this.reducedMotion);
   }
 
   /** Drop a badge: a sub-agent's (with parentToolId), or an agent's and all its sub-agents'. */
@@ -835,7 +871,7 @@ export class OfficeState {
    * Characters `ids` are debating (`debateState`): each seated one walks to a free seat
    * in the layout's "Debate" Area (any case), and back to its own seat (or its team's)
    * once it is no longer a debater. No Debate Area: nobody moves. `jump`: no walk
-   * (reduced motion). Sub-agents take no seats, so they stay by their lead.
+   * (reduced motion). Sub-agents keep their own desks (seatSubagent).
    */
   setDebaters(ids: ReadonlySet<number>, jump: boolean): void {
     const label = this.layout.areas?.find((a) => a.label.toLowerCase() === 'debate')?.label;
@@ -1011,6 +1047,7 @@ export class OfficeState {
 
     this.subagentIdMap.set(key, id);
     this.subagentMeta.set(id, { parentAgentId, parentToolId });
+    this.seatSubagent(id);
     return id;
   }
 
@@ -1031,6 +1068,7 @@ export class OfficeState {
       if (ch.seatId) {
         const seat = this.seats.get(ch.seatId);
         if (seat) seat.assigned = false;
+        ch.seatId = null; // a rebuild during the despawn must not take it back
       }
       // Start despawn animation — keep character in map for rendering
       startMatrixEffect(ch, 'despawn');
@@ -1084,6 +1122,7 @@ export class OfficeState {
           if (ch.seatId) {
             const seat = this.seats.get(ch.seatId);
             if (seat) seat.assigned = false;
+            ch.seatId = null; // a rebuild during the despawn must not take it back
           }
           // Start despawn animation
           startMatrixEffect(ch, 'despawn');
@@ -1416,7 +1455,16 @@ export class OfficeState {
         continue; // skip normal FSM while the effect is (or just was) active
       }
 
-      if (ch.isSubagent) {
+      if (ch.isSubagent && ch.seatId) {
+        // At its own desk: it sits there between tools and never wanders off.
+        if (ch.state === CharacterState.TYPE && !ch.isActive)
+          ch.seatTimer = Math.max(ch.seatTimer, 1);
+        if (ch.state === CharacterState.IDLE && ch.path.length === 0)
+          this.reassignSeat(ch.id, ch.seatId);
+        this.withOwnSeatUnblocked(ch, () =>
+          updateCharacter(ch, dt, this.walkableTiles, this.seats, this.tileMap, this.blockedTiles),
+        );
+      } else if (ch.isSubagent) {
         const lead = ch.parentAgentId !== null ? this.characters.get(ch.parentAgentId) : undefined;
         // Helpers gather around the lead's seat, not the lead: an idle lead
         // wanders, and its helpers should not trail it around the office.

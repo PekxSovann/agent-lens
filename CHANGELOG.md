@@ -10,6 +10,8 @@ Changes in this fork, on top of upstream v1.6.0 below. The npm package, the `pix
 - Hook events over the server's 64 KB limit (a big Write, a Read's output) were refused and lost; the hook now sends a trimmed copy. Answer cards still get the exact input.
 - The "Message <lead>" box was drawn under the bottom toolbar; it now stacks above it (and the roster) and hides while editing the layout.
 - Board **Columns** sizes from its real left edge and keeps four columns, scrolling sideways when narrow.
+- Sub-agents work at a desk (their team's room, else the nearest free one in their lead's room; one seat always left free; no walk under reduced motion) instead of crowding behind their lead.
+- Recap card (bottom-left): per lead, each helper's role, task and current step; a line goes to that helper.
 - e2e: the standalone fixture matches the fork's URL line and starts with `--allow-control`.
 
 ### Phase 12: team kit, following the work

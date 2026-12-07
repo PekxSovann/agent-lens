@@ -154,3 +154,32 @@ test('debaters walk from the Backend room to the Debate room and back', async ()
     homes,
   );
 });
+
+test("a sub-agent works at a desk in its team's room, not behind its lead", async () => {
+  const { OfficeState } = await import('../src/office/engine/officeState.js');
+  const os = new OfficeState(layout);
+  os.addAgent(1, undefined, undefined, undefined, true);
+  const lead = os.characters.get(1)!;
+  const team = {
+    id: 'b',
+    name: 'Backend',
+    color: layout.areas![0].color,
+    members: [],
+    areas: ['Backend'],
+  };
+  // Badge first (the usual order) or after the sub-agent appears: same result.
+  os.setBadge({ type: 'agentBadge', id: 1, parentToolId: 't1', role: 'builder', team });
+  const a = os.characters.get(os.addSubagent(1, 't1'))!;
+  const b = os.characters.get(os.addSubagent(1, 't2'))!;
+  os.setBadge({ type: 'agentBadge', id: 1, parentToolId: 't2', role: 'builder', team });
+  for (const sub of [a, b]) {
+    assert.equal(os.seatZone(sub.seatId!), 'Backend');
+    assert.notEqual(sub.seatId, lead.seatId);
+  }
+  assert.notEqual(a.seatId, b.seatId);
+
+  // Without a team: the free desk nearest the lead.
+  const c = os.characters.get(os.addSubagent(1, 't3'))!;
+  assert.ok(c.seatId);
+  assert.notEqual(c.seatId, lead.seatId);
+});

@@ -517,3 +517,43 @@ export function nextRunText(
   const sameDay = new Date(now).toDateString() === at.toDateString();
   return `${rel} (${sameDay ? time : `${WEEKDAYS[at.getDay()]} ${time}`})`;
 }
+
+/** One helper in a lead's recap: who (its role and team), its task, what it does now. */
+export interface RecapLine {
+  row: BoardRow;
+  who: string;
+  task: string;
+  now: string;
+  needsYou: boolean;
+}
+
+/** Per lead with sub-agents, the recap the office shows: `leadId` alone, or every lead whose
+ *  helpers are still at it. At most `max` lines per lead (the rest counted in `more`). */
+export function helperRecaps(
+  sections: Record<BoardBucket, BoardRow[]>,
+  leadId: number | null,
+  max = 6,
+): Array<{ lead: BoardRow; lines: RecapLine[]; more: number }> {
+  const rows = Object.values(sections).flat();
+  // A selected helper shows its lead's recap.
+  const picked = rows.find((r) => r.child && r.id === leadId);
+  if (picked?.parentAgentId !== undefined) leadId = picked.parentAgentId;
+  const out: Array<{ lead: BoardRow; lines: RecapLine[]; more: number }> = [];
+  for (const lead of rows) {
+    if (lead.child || lead.bucket === 'ended') continue;
+    if (leadId !== null && lead.id !== leadId) continue;
+    const subs = rows.filter((r) => r.child && r.parentAgentId === lead.id);
+    if (subs.length === 0) continue;
+    const lines = subs.map((r) => ({
+      row: r,
+      who: r.badge ?? 'Sub-agent',
+      task: r.label || 'Task',
+      now: r.detail,
+      // A helper sits in its lead's column: its own prompt shows in its detail text.
+      needsYou:
+        r.detail === 'Permission needed' || Object.values(REPLY_TEXT).includes(r.detail as never),
+    }));
+    out.push({ lead, lines: lines.slice(0, max), more: Math.max(0, lines.length - max) });
+  }
+  return out;
+}

@@ -13,6 +13,7 @@ import {
   formatSince,
   formatTokens,
   freshActivity,
+  helperRecaps,
   quietText,
   type SinceEntry,
   subTokensOf,
@@ -379,5 +380,43 @@ describe('freshActivity', () => {
     freshActivity(seen, { type: 'agentToolStart', id: 2, toolId: 't' });
     expect(freshActivity(seen, { type: 'agentClosed', id: 2 })).toBe(false);
     expect(seen.has(2)).toBe(false);
+  });
+});
+
+describe('helperRecaps', () => {
+  const board = buildBoard(
+    [
+      live(1, { tools: [{ toolId: 'v', status: 'Task: plan', done: false }], status: undefined }),
+      live(2),
+    ],
+    [
+      {
+        id: -1,
+        parentAgentId: 1,
+        parentToolId: 'v',
+        label: 'Plan the API',
+        badge: 'Builder · Backend',
+        permission: false,
+        activeStatus: 'Editing api.ts',
+      },
+      { id: -2, parentAgentId: 1, parentToolId: 'w', label: '', permission: true },
+    ],
+    [],
+  );
+
+  it('says who each helper is, its task and what it does now; a prompt needs you', () => {
+    const [r] = helperRecaps(board, null);
+    expect(r.lead.id).toBe(1);
+    expect(r.lines.map((l) => [l.who, l.task, l.now, l.needsYou])).toEqual([
+      ['Builder · Backend', 'Plan the API', 'Editing api.ts', false],
+      ['Sub-agent', 'Task', 'Permission needed', true],
+    ]);
+  });
+
+  it('shows the selected lead (or the lead of a selected helper) only, and caps the lines', () => {
+    expect(helperRecaps(board, 2)).toEqual([]);
+    expect(helperRecaps(board, -1)[0].lead.id).toBe(1);
+    const capped = helperRecaps(board, 1, 1)[0];
+    expect([capped.lines.length, capped.more]).toEqual([1, 1]);
   });
 });
